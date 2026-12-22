@@ -1,17 +1,19 @@
-import { useEffect, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useState } from "react";
 import { HashRouter, Route, Routes, useLocation } from "react-router-dom";
 import Navbar from "./components/Navbar.jsx";
 import Footer from "./components/Footer.jsx";
-import SearchOverlay from "./components/SearchOverlay.jsx";
 import BackToTop from "./components/BackToTop.jsx";
 import HomePage from "./pages/HomePage.jsx";
-import DestinationsPage from "./pages/DestinationsPage.jsx";
-import DestinationDetailPage from "./pages/DestinationDetailPage.jsx";
-import HeritagePage from "./pages/HeritagePage.jsx";
-import PlannerPage from "./pages/PlannerPage.jsx";
-import FavouritesPage from "./pages/FavouritesPage.jsx";
-import VisitorInfoPage from "./pages/VisitorInfoPage.jsx";
-import MapExplorerPage from "./pages/MapExplorerPage.jsx";
+
+// Lazy-load secondary routes & heavy Google Maps SDK so the homepage renders fast
+const DestinationsPage = lazy(() => import("./pages/DestinationsPage.jsx"));
+const DestinationDetailPage = lazy(() => import("./pages/DestinationDetailPage.jsx"));
+const HeritagePage = lazy(() => import("./pages/HeritagePage.jsx"));
+const PlannerPage = lazy(() => import("./pages/PlannerPage.jsx"));
+const FavouritesPage = lazy(() => import("./pages/FavouritesPage.jsx"));
+const VisitorInfoPage = lazy(() => import("./pages/VisitorInfoPage.jsx"));
+const MapExplorerPage = lazy(() => import("./pages/MapExplorerPage.jsx"));
+const SearchOverlay = lazy(() => import("./components/SearchOverlay.jsx"));
 
 const FAV_KEY = "sahyadri_favourites_v1";
 const ITIN_KEY = "sahyadri_itinerary_v1";
@@ -51,6 +53,17 @@ function ScrollToTop() {
   return null;
 }
 
+function RouteFallback() {
+  return (
+    <div className="page-shell">
+      <div className="container route-loading" role="status" aria-live="polite">
+        <span className="route-spinner" aria-hidden="true" />
+        <span>Loading view...</span>
+      </div>
+    </div>
+  );
+}
+
 function AppShell() {
   const [favourites, setFavourites] = useState(() => readJson(FAV_KEY, ["sangamner", "ellora"]));
   const [itinerary, setItinerary] = useState(() => readJson(ITIN_KEY, DEFAULT_ITINERARY));
@@ -87,8 +100,7 @@ function AppShell() {
     try {
       if (customJourney) {
         // Persist non-expiring metadata only (never cache Google Maps photo URIs in localStorage)
-        const stripPhotos = (arr = []) =>
-          arr.map(({ photoUrl, ...rest }) => rest);
+        const stripPhotos = (arr = []) => arr.map(({ photoUrl, ...rest }) => rest);
         const { photoUrl: _mainPhoto, ...mainMeta } = customJourney.mainPlace || {};
         localStorage.setItem(
           JOURNEY_KEY,
@@ -118,20 +130,20 @@ function AppShell() {
     return () => window.removeEventListener("keydown", onKeyDown);
   }, []);
 
-  const toggleFav = (id) => {
+  const toggleFav = useCallback((id) => {
     setFavourites((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
-  };
+  }, []);
 
-  const toggleStop = (id) => {
+  const toggleStop = useCallback((id) => {
     setItinerary((prev) => ({
       ...prev,
       selectedIds: prev.selectedIds.includes(id)
         ? prev.selectedIds.filter((x) => x !== id)
         : [...prev.selectedIds, id]
     }));
-  };
+  }, []);
 
-  const moveStop = (index, delta) => {
+  const moveStop = useCallback((index, delta) => {
     setItinerary((prev) => {
       const target = index + delta;
       if (target < 0 || target >= prev.selectedIds.length) return prev;
@@ -139,23 +151,26 @@ function AppShell() {
       [next[index], next[target]] = [next[target], next[index]];
       return { ...prev, selectedIds: next };
     });
-  };
+  }, []);
 
-  const saveNamedItinerary = (title) => {
-    const entry = {
-      ...itinerary,
-      title,
-      savedId: `${Date.now()}`,
-      savedAt: new Date().toLocaleDateString("en-IN")
-    };
-    setSavedItineraries((prev) => [entry, ...prev]);
-  };
+  const saveNamedItinerary = useCallback((title) => {
+    setItinerary((current) => {
+      const entry = {
+        ...current,
+        title,
+        savedId: `${Date.now()}`,
+        savedAt: new Date().toLocaleDateString("en-IN")
+      };
+      setSavedItineraries((prev) => [entry, ...prev]);
+      return current;
+    });
+  }, []);
 
-  const deleteSavedItinerary = (savedId) => {
+  const deleteSavedItinerary = useCallback((savedId) => {
     setSavedItineraries((prev) => prev.filter((item) => item.savedId !== savedId));
-  };
+  }, []);
 
-  const toggleCustomPlace = (place) => {
+  const toggleCustomPlace = useCallback((place) => {
     setCustomPlanItems((prev) => {
       const exists = prev.some((item) => item.id === place.id);
       if (exists) return prev.filter((item) => item.id !== place.id);
@@ -171,7 +186,15 @@ function AppShell() {
         }
       ];
     });
-  };
+  }, []);
+
+  const removeCustomPlace = useCallback((id) => {
+    setCustomPlanItems((prev) => prev.filter((x) => x.id !== id));
+  }, []);
+
+  const clearCustomJourney = useCallback(() => setCustomJourney(null), []);
+  const openSearch = useCallback(() => setSearchOpen(true), []);
+  const closeSearch = useCallback(() => setSearchOpen(false), []);
 
   return (
     <>
@@ -179,98 +202,104 @@ function AppShell() {
       <a className="skip-link" href="#main">
         Skip to main content
       </a>
-      <Navbar favCount={favourites.length} onOpenSearch={() => setSearchOpen(true)} />
+      <Navbar favCount={favourites.length} onOpenSearch={openSearch} />
       <main id="main">
-        <Routes>
-          <Route
-            path="/"
-            element={
-              <HomePage
-                selectedIds={itinerary.selectedIds}
-                favourites={favourites}
-                customJourney={customJourney}
-                customPlanItems={customPlanItems}
-                onToggleStop={toggleStop}
-                onToggleFav={toggleFav}
-                onToggleCustomPlace={toggleCustomPlace}
-                onClearCustomJourney={() => setCustomJourney(null)}
-              />
-            }
-          />
-          <Route
-            path="/destinations"
-            element={
-              <DestinationsPage
-                favourites={favourites}
-                selectedIds={itinerary.selectedIds}
-                onToggleFav={toggleFav}
-                onToggleStop={toggleStop}
-              />
-            }
-          />
-          <Route
-            path="/destinations/:id"
-            element={
-              <DestinationDetailPage
-                favourites={favourites}
-                selectedIds={itinerary.selectedIds}
-                onToggleFav={toggleFav}
-                onToggleStop={toggleStop}
-              />
-            }
-          />
-          <Route path="/heritage" element={<HeritagePage />} />
-          <Route
-            path="/map"
-            element={
-              <MapExplorerPage
-                customPlanItems={customPlanItems}
-                onToggleCustomPlace={toggleCustomPlace}
-                onSetCustomJourney={setCustomJourney}
-              />
-            }
-          />
-          <Route
-            path="/planner"
-            element={
-              <PlannerPage
-                itinerary={itinerary}
-                savedItineraries={savedItineraries}
-                customPlanItems={customPlanItems}
-                onRemoveCustomPlace={(id) => setCustomPlanItems((prev) => prev.filter((x) => x.id !== id))}
-                onSetItinerary={(patch) => setItinerary((prev) => ({ ...prev, ...patch }))}
-                onToggleStop={toggleStop}
-                onMoveStop={moveStop}
-                onSaveNamedItinerary={saveNamedItinerary}
-                onLoadItinerary={(saved) =>
-                  setItinerary({
-                    title: saved.title,
-                    selectedIds: [...saved.selectedIds],
-                    startDate: saved.startDate || "",
-                    days: saved.days || 3,
-                    notes: saved.notes || ""
-                  })
-                }
-                onDeleteSaved={deleteSavedItinerary}
-              />
-            }
-          />
-          <Route
-            path="/favourites"
-            element={
-              <FavouritesPage
-                favourites={favourites}
-                selectedIds={itinerary.selectedIds}
-                onToggleFav={toggleFav}
-                onToggleStop={toggleStop}
-              />
-            }
-          />
-          <Route path="/visitor-info" element={<VisitorInfoPage />} />
-        </Routes>
+        <Suspense fallback={<RouteFallback />}>
+          <Routes>
+            <Route
+              path="/"
+              element={
+                <HomePage
+                  selectedIds={itinerary.selectedIds}
+                  favourites={favourites}
+                  customJourney={customJourney}
+                  customPlanItems={customPlanItems}
+                  onToggleStop={toggleStop}
+                  onToggleFav={toggleFav}
+                  onToggleCustomPlace={toggleCustomPlace}
+                  onClearCustomJourney={clearCustomJourney}
+                />
+              }
+            />
+            <Route
+              path="/destinations"
+              element={
+                <DestinationsPage
+                  favourites={favourites}
+                  selectedIds={itinerary.selectedIds}
+                  onToggleFav={toggleFav}
+                  onToggleStop={toggleStop}
+                />
+              }
+            />
+            <Route
+              path="/destinations/:id"
+              element={
+                <DestinationDetailPage
+                  favourites={favourites}
+                  selectedIds={itinerary.selectedIds}
+                  onToggleFav={toggleFav}
+                  onToggleStop={toggleStop}
+                />
+              }
+            />
+            <Route path="/heritage" element={<HeritagePage />} />
+            <Route
+              path="/map"
+              element={
+                <MapExplorerPage
+                  customPlanItems={customPlanItems}
+                  onToggleCustomPlace={toggleCustomPlace}
+                  onSetCustomJourney={setCustomJourney}
+                />
+              }
+            />
+            <Route
+              path="/planner"
+              element={
+                <PlannerPage
+                  itinerary={itinerary}
+                  savedItineraries={savedItineraries}
+                  customPlanItems={customPlanItems}
+                  onRemoveCustomPlace={removeCustomPlace}
+                  onSetItinerary={(patch) => setItinerary((prev) => ({ ...prev, ...patch }))}
+                  onToggleStop={toggleStop}
+                  onMoveStop={moveStop}
+                  onSaveNamedItinerary={saveNamedItinerary}
+                  onLoadItinerary={(saved) =>
+                    setItinerary({
+                      title: saved.title,
+                      selectedIds: [...saved.selectedIds],
+                      startDate: saved.startDate || "",
+                      days: saved.days || 3,
+                      notes: saved.notes || ""
+                    })
+                  }
+                  onDeleteSaved={deleteSavedItinerary}
+                />
+              }
+            />
+            <Route
+              path="/favourites"
+              element={
+                <FavouritesPage
+                  favourites={favourites}
+                  selectedIds={itinerary.selectedIds}
+                  onToggleFav={toggleFav}
+                  onToggleStop={toggleStop}
+                />
+              }
+            />
+            <Route path="/visitor-info" element={<VisitorInfoPage />} />
+          </Routes>
+        </Suspense>
       </main>
       <Footer />
-      <SearchOverlay open={searchOpen} onClose={() => setSearchOpen(false)} />
+      {searchOpen && (
+        <Suspense fallback={null}>
+          <SearchOverlay open={searchOpen} onClose={closeSearch} />
+        </Suspense>
+      )}
       <BackToTop />
     </>
   );

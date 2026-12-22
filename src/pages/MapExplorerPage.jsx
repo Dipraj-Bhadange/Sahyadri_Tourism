@@ -66,13 +66,57 @@ function serializeCoord(c) {
   return `${c.lat.toFixed(4)},${c.lng.toFixed(4)}`;
 }
 
+const WIKI_PHOTO_CACHE = {};
+
+async function fetchWikiPhoto(placeName, cityHint = "") {
+  const cacheKey = `${placeName || ""}|${cityHint || ""}`.toLowerCase();
+  if (Object.prototype.hasOwnProperty.call(WIKI_PHOTO_CACHE, cacheKey)) {
+    return WIKI_PHOTO_CACHE[cacheKey];
+  }
+  const city = cityHint?.split(",")[0]?.trim() || "";
+  const cleanName = placeName?.split(",")[0]?.trim() || "";
+  const isGeneric = /^(central park|city park|old town|main square|riverfront|botanical garden)$/i.test(cleanName);
+  const candidates = isGeneric && city
+    ? [`${cleanName}, ${city}`, `${cleanName} ${city}`]
+    : [city ? `${cleanName}, ${city}` : "", placeName, cleanName].filter(Boolean);
+
+  for (const title of [...new Set(candidates)]) {
+    try {
+      const res = await fetch(`https://en.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(title)}`);
+      if (!res.ok) continue;
+      const data = await res.json();
+      // Prefer fast-decoding thumbnail over multi-MB 4K originalimage
+      const url = data?.thumbnail?.source || data?.originalimage?.source;
+      if (url && !data?.type?.includes("disambiguation")) {
+        const found = {
+          photoUrl: url,
+          attribution: "Wikimedia",
+          attributionUrl: data?.content_urls?.desktop?.page || ""
+        };
+        WIKI_PHOTO_CACHE[cacheKey] = found;
+        return found;
+      }
+    } catch {
+      /* ignore network hiccup and try next candidate */
+    }
+  }
+  const empty = { photoUrl: null, attribution: "", attributionUrl: "" };
+  WIKI_PHOTO_CACHE[cacheKey] = empty;
+  return empty;
+}
+
 function safePhotoData(place) {
   try {
     const photo = place?.photos?.[0];
-    if (!photo || typeof photo.getURI !== "function") {
+    if (!photo) {
       return { photoUrl: null, attribution: "", attributionUrl: "" };
     }
-    const photoUrl = photo.getURI({ maxHeight: 720 });
+    let photoUrl = null;
+    if (typeof photo.getURI === "function") {
+      photoUrl = photo.getURI({ maxWidth: 800, maxHeight: 600 });
+    } else if (typeof photo.getUrl === "function") {
+      photoUrl = photo.getUrl({ maxWidth: 800, maxHeight: 600 });
+    }
     const author = photo.authorAttributions?.[0];
     return {
       photoUrl: photoUrl || null,
@@ -156,6 +200,8 @@ function InteractiveMapWorkspace({ customPlanItems, onToggleCustomPlace, onSetCu
       try {
         const promise = (async () => {
           const { Place, SearchNearbyRankPreference } = placesLib;
+          // Fetch main destination Wikipedia photo in parallel with Nearby Search
+          const mainWikiPromise = fetchWikiPhoto(locationLabel);
           const entries = await Promise.all(
             PLACE_GROUPS.map(async (group) => {
               const { places } = await Place.searchNearby({
@@ -178,41 +224,39 @@ function InteractiveMapWorkspace({ customPlanItems, onToggleCustomPlace, onSetCu
                 rankPreference: SearchNearbyRankPreference.POPULARITY
               });
               const topPlaces = (places || []).filter((p) => p.location);
-              // Ensure photos are populated via fetchFields when searchNearby omits them
-              await Promise.allSettled(
-                topPlaces.slice(0, group.id === "stop" ? 5 : 3).map(async (p) => {
-                  if (!p.photos || !p.photos.length) {
-                    await p.fetchFields({ fields: ["photos"] });
+              const mapped = await Promise.all(
+                topPlaces.map(async (p, idx) => {
+                  let photoMeta = safePhotoData(p);
+                  if (!photoMeta.photoUrl && group.id === "stop" && idx < 5) {
+                    photoMeta = await fetchWikiPhoto(p.displayName, locationLabel);
                   }
+                  return {
+                    id: `gmp_${p.id}`,
+                    placeId: p.id,
+                    type: group.id,
+                    name: p.displayName || "Unnamed place",
+                    address: p.formattedAddress || "",
+                    rating: typeof p.rating === "number" ? p.rating : null,
+                    ratingCount: typeof p.userRatingCount === "number" ? p.userRatingCount : null,
+                    googleMapsURI: p.googleMapsURI || `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(p.displayName || "")}`,
+                    lat: typeof p.location.lat === "function" ? p.location.lat() : p.location.lat,
+                    lng: typeof p.location.lng === "function" ? p.location.lng() : p.location.lng,
+                    photoUrl: photoMeta.photoUrl,
+                    attribution: photoMeta.attribution,
+                    attributionUrl: photoMeta.attributionUrl,
+                    regionLabel: locationLabel
+                  };
                 })
               );
-              const mapped = topPlaces.map((p) => {
-                const { photoUrl, attribution, attributionUrl } = safePhotoData(p);
-                return {
-                  id: `gmp_${p.id}`,
-                  placeId: p.id,
-                  type: group.id,
-                  name: p.displayName || "Unnamed place",
-                  address: p.formattedAddress || "",
-                  rating: typeof p.rating === "number" ? p.rating : null,
-                  ratingCount: typeof p.userRatingCount === "number" ? p.userRatingCount : null,
-                  googleMapsURI: p.googleMapsURI || `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(p.displayName || "")}`,
-                  lat: typeof p.location.lat === "function" ? p.location.lat() : p.location.lat,
-                  lng: typeof p.location.lng === "function" ? p.location.lng() : p.location.lng,
-                  photoUrl,
-                  attribution,
-                  attributionUrl,
-                  regionLabel: locationLabel
-                };
-              });
               return [group.id, mapped];
             })
           );
-          return Object.fromEntries(entries);
+          const mainWikiPhoto = await mainWikiPromise;
+          return { grouped: Object.fromEntries(entries), mainWikiPhoto };
         })();
 
         inFlightNearbyRef.current = { key: centerKey, promise };
-        const grouped = await promise;
+        const { grouped, mainWikiPhoto } = await promise;
         if (!cancelled) {
           lastNearbyKeyRef.current = centerKey;
           setResults(grouped);
@@ -220,6 +264,7 @@ function InteractiveMapWorkspace({ customPlanItems, onToggleCustomPlace, onSetCu
           // Sync live selected destination + sub-places with photos to Home's Paper Plane Journey!
           if (typeof onSetCustomJourney === "function") {
             const heroPhotoObj =
+              (mainWikiPhoto.photoUrl ? mainWikiPhoto : null) ||
               grouped.stop?.find((x) => x.photoUrl) ||
               grouped.food?.find((x) => x.photoUrl) ||
               grouped.stay?.find((x) => x.photoUrl) ||
@@ -490,6 +535,16 @@ function InteractiveMapWorkspace({ customPlanItems, onToggleCustomPlace, onSetCu
                       checked={checked}
                       onChange={() => onToggleCustomPlace(place)}
                     />
+                    {place.photoUrl && (
+                      <img
+                        className="map-place-thumb"
+                        src={place.photoUrl}
+                        alt=""
+                        width="56"
+                        height="56"
+                        loading="lazy"
+                      />
+                    )}
                     <div className="map-place-info">
                       <strong>{place.name}</strong>
                       <span>

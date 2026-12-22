@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import {
   ArrowRight,
@@ -28,7 +28,7 @@ const KIND_META = {
   stay: { label: "Stay", Icon: BedDouble }
 };
 
-function TreeBranchesDefault({ stopId }) {
+const TreeBranchesDefault = memo(function TreeBranchesDefault({ stopId }) {
   const branches = STOP_BRANCHES[stopId] || [];
   if (!branches.length) return null;
   return (
@@ -54,7 +54,7 @@ function TreeBranchesDefault({ stopId }) {
       </ul>
     </div>
   );
-}
+});
 
 function TreeBranchesLive({ title, items, tickedIds, onToggleCustomPlace }) {
   if (!items || !items.length) return null;
@@ -101,8 +101,12 @@ function TreeBranchesLive({ title, items, tickedIds, onToggleCustomPlace }) {
   );
 }
 
-function StopPhoto({ src, alt, badge, attribution, attributionUrl }) {
+const StopPhoto = memo(function StopPhoto({ src, alt, badge, attribution, attributionUrl }) {
   const [broken, setBroken] = useState(false);
+
+  useEffect(() => {
+    setBroken(false);
+  }, [src]);
 
   if (!src || broken) {
     return (
@@ -122,6 +126,7 @@ function StopPhoto({ src, alt, badge, attribution, attributionUrl }) {
         width="1280"
         height="960"
         loading="lazy"
+        decoding="async"
         onError={() => setBroken(true)}
       />
       <span className="stop-order-badge">{badge}</span>
@@ -140,7 +145,7 @@ function StopPhoto({ src, alt, badge, attribution, attributionUrl }) {
         ))}
     </>
   );
-}
+});
 
 export default function FlightRoute({
   selectedIds,
@@ -255,7 +260,8 @@ export default function FlightRoute({
     if (!section || !stage || !basePath || !progressPath || !plane || !points.length) return;
 
     const sectionRect = section.getBoundingClientRect();
-    setHudVisible(sectionRect.top < window.innerHeight * 0.55 && sectionRect.bottom > 180);
+    const shouldShowHud = sectionRect.top < window.innerHeight * 0.55 && sectionRect.bottom > 180;
+    setHudVisible((prev) => (prev === shouldShowHud ? prev : shouldShowHud));
 
     const stageRect = stage.getBoundingClientRect();
     const focusY = window.innerHeight * 0.45 - stageRect.top;
@@ -366,7 +372,8 @@ export default function FlightRoute({
     progressPath.style.strokeDasharray = `${length}`;
     progressPath.style.strokeDashoffset = `${length}`;
 
-    const SAMPLES = 420;
+    // 180 samples gives sub-pixel accuracy with >2x fewer SVG DOM queries
+    const SAMPLES = 180;
     const sampled = [];
     for (let s = 0; s <= SAMPLES; s++) {
       const len = (s / SAMPLES) * length;
@@ -413,7 +420,11 @@ export default function FlightRoute({
         });
       }
     };
-    const onResize = () => window.requestAnimationFrame(computeGeometry);
+    let resizeTimer = null;
+    const onResize = () => {
+      if (resizeTimer) window.clearTimeout(resizeTimer);
+      resizeTimer = window.setTimeout(() => window.requestAnimationFrame(computeGeometry), 120);
+    };
 
     computeGeometry();
     window.addEventListener("scroll", onScroll, { passive: true });
@@ -427,6 +438,7 @@ export default function FlightRoute({
     }
 
     return () => {
+      if (resizeTimer) window.clearTimeout(resizeTimer);
       window.removeEventListener("scroll", onScroll);
       window.removeEventListener("resize", onResize);
       window.removeEventListener("load", computeGeometry);

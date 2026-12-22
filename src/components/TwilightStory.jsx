@@ -8,9 +8,10 @@ export default function TwilightStory() {
         className="twilight-feature-bg"
         src="assets/mukundgarh-haveli.jpg"
         alt="Candlelit twilight courtyard of a restored 1860s Shekhawati haveli with frescoed walls and rose-petal lotus pool"
-        width="1600"
-        height="900"
+        width="1440"
+        height="810"
         loading="lazy"
+        decoding="async"
       />
       <div className="container">
         <div className="twilight-card">

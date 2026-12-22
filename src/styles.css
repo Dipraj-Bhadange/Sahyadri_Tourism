@@ -1,6 +1,7 @@
 /* ==========================================================================
    Sahyadri — Tourism & Local Heritage Design System
    Palette synthesized from warm Indian Culture
+   ========================================================================== */
 
 :root {
   /* Surfaces — crisp gallery limestone & cool sky tint derived from hero sky */
@@ -3554,6 +3555,16 @@ dialog.search-modal {
   flex-shrink: 0;
 }
 
+.map-place-thumb {
+  width: 56px;
+  height: 56px;
+  border-radius: 8px;
+  object-fit: cover;
+  flex-shrink: 0;
+  border: 1px solid var(--border);
+  background: var(--bg-sand);
+}
+
 .map-place-info strong {
   display: block;
   font-size: 0.92rem;
@@ -3928,4 +3939,34 @@ dialog.search-modal {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+
+/* ==========================================================================
+   Rendering & Route-Split Performance Helpers
+   ========================================================================== */
+.twilight-feature,
+.site-footer,
+.heritage-preview-grid,
+.gems-strip {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 520px;
+}
+
+.route-loading {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  min-height: 260px;
+  color: var(--ink-muted);
+  font-weight: 600;
+}
+
+.route-spinner {
+  width: 22px;
+  height: 22px;
+  border-radius: var(--radius-pill);
+  border: 2.5px solid var(--border);
+  border-top-color: var(--accent);
+  animation: sahyadriSpin 0.8s linear infinite;
 }

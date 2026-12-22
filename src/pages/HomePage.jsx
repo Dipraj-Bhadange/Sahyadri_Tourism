@@ -27,9 +27,10 @@ export default function HomePage({
           className="hero-bg"
           src="assets/humayuns-tomb-hero.jpg"
           alt="Warm golden afternoon architectural view under a clear azure sky"
-          width="1600"
-          height="1067"
+          width="1440"
+          height="960"
           fetchpriority="high"
+          decoding="sync"
         />
 
         <div className="hero-left">
@@ -130,7 +131,7 @@ export default function HomePage({
             {heroLead && (
               <article className="featured-lead">
                 <Link to={`/destinations/${heroLead.id}`} className="featured-media-wrap">
-                  <img src={heroLead.image} alt={heroLead.imageAlt} width="1280" height="960" loading="lazy" />
+                  <img src={heroLead.image} alt={heroLead.imageAlt} width="1100" height="825" loading="lazy" decoding="async" />
                 </Link>
                 <div className="featured-copy">
                   <span className="meta-loc">
@@ -159,7 +160,7 @@ export default function HomePage({
             <div className="featured-side-stack">
               {heroOthers.map((dest) => (
                 <Link className="featured-compact" key={dest.id} to={`/destinations/${dest.id}`}>
-                  <img src={dest.image} alt={dest.imageAlt} width="400" height="300" loading="lazy" />
+                  <img src={dest.image} alt={dest.imageAlt} width="400" height="300" loading="lazy" decoding="async" />
                   <div>
                     <span className="meta-loc-sm">{dest.category}</span>
                     <h3>{dest.name}</h3>
@@ -201,7 +202,7 @@ export default function HomePage({
           <div className="heritage-preview-grid">
             {HERITAGE_STORIES.slice(0, 3).map((story) => (
               <article className="heritage-editorial-tile" key={story.id}>
-                <img src={story.image} alt={story.alt} width="960" height="640" loading="lazy" />
+                <img src={story.image} alt={story.alt} width="960" height="640" loading="lazy" decoding="async" />
                 <div>
                   <span className="meta-loc-sm">{story.label}</span>
                   <h3>{story.title}</h3>
@@ -233,7 +234,7 @@ export default function HomePage({
           <div className="gems-strip">
             {hiddenGems.map((gem) => (
               <Link className="gem-item" key={gem.id} to={`/destinations/${gem.id}`}>
-                <img src={gem.image} alt={gem.imageAlt} width="640" height="480" loading="lazy" />
+                <img src={gem.image} alt={gem.imageAlt} width="640" height="480" loading="lazy" decoding="async" />
                 <div className="gem-item-body">
                   <span className="meta-loc-sm">
                     <Sparkles size={13} aria-hidden="true" />

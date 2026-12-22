@@ -1,0 +1,22 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>SAHYADRI — Redirecting</title>
+  <script>
+    (function () {
+      var base = "/Sahyadri_Tourism/";
+      var p = window.location.pathname;
+      if (p.indexOf(base) === 0) {
+        var rest = p.slice(base.length).replace(/^\/+/, "");
+        window.location.replace(base + (rest ? "#/" + rest : "") + window.location.search);
+      } else {
+        window.location.replace(base);
+      }
+    })();
+  </script>
+</head>
+<body>
+  <p>Redirecting to <a href="/Sahyadri_Tourism/">SAHYADRI</a>...</p>
+</body>
+</html>
