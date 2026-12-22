@@ -45,7 +45,7 @@ export default function Footer() {
           <div>
             <h4>Competition &amp; Content Note</h4>
             <p className="footer-note">
-              Built for the <strong>AI-Powered Web Design &amp; Prompt Engineering Challenge</strong> (Technofest 2026–27), B. N. Sarda Science College, Sangamner. Participant: <em>[Your Name &middot; Roll No.]</em>. No live schedules, fees, or reviews are fabricated; illustrative route lines and planning notes are clearly labelled. See <code>PROMPT_LOG.md</code>.
+              Built for the <strong>AI-Powered Web Design &amp; Prompt Engineering Challenge</strong> (Technofest 2026–27), B. N. Sarda Science College, Sangamner. Participant: <em>[Dipraj Bhadange &middot; Roll No 06]</em>. No live schedules, fees, or reviews are fabricated; illustrative route lines and planning notes are clearly labelled. See <code>PROMPT_LOG.md</code>.
             </p>
           </div>
         </div>
