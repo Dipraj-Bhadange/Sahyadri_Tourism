@@ -2,8 +2,8 @@
 
 A regional **Tourism and Local Heritage** discovery platform built with **React, React Router, Vite, and Lucide Icons** for the **AI-Powered Web Design & Prompt Engineering Challenge (Technofest 2026–27)**, Department of Computer Science, B. N. Sarda Science College (Empowered Autonomous), Sangamner, Dist. Ahilyanagar – 422 605 (MS).
 
-- **Participant:** `[Your Full Name]`
-- **Class / Roll No.:** `[Your Class & Roll No.]`
+- **Participant:** `Diraj Bhadange`
+- **Class / Roll No.:** `T.Y.B.sc(CS), 06`
 - **Live URL:** `[Paste Vercel / Netlify / GitHub Pages URL]`
 - **Public GitHub Repo:** `[Paste repository URL]`
 
