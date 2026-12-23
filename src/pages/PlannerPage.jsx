@@ -6,7 +6,9 @@ import { DESTINATIONS } from "../data/heritageData.js";
 export default function PlannerPage({
   itinerary,
   savedItineraries,
+  customJourney = null,
   customPlanItems = [],
+  onToggleCustomPlace,
   onRemoveCustomPlace,
   onSetItinerary,
   onToggleStop,
@@ -226,10 +228,46 @@ export default function PlannerPage({
             </form>
           </div>
 
-          {/* Right: Add Stops + Saved Itineraries */}
+          {/* Right: Add Stops (Worldwide live suggestions OR Maharashtra curated) + Saved Itineraries */}
           <aside className="planner-sidebar">
+            {customJourney && customJourney.mainPlace && (
+              <div className="panel">
+                <h3>Quick-add from {customJourney.mainPlace.name.split(",")[0]}</h3>
+                <p className="sample-note" style={{ margin: "6px 0 10px" }}>
+                  Live stops, food, and stays from your selected Google Maps destination.
+                </p>
+                <div className="add-stop-list">
+                  {[
+                    ...(customJourney.stops || []).slice(0, 3),
+                    ...(customJourney.food || []).slice(0, 2),
+                    ...(customJourney.stays || []).slice(0, 2)
+                  ].map((item) => {
+                    const added = customPlanItems.some((c) => c.id === item.id);
+                    return (
+                      <div className="add-stop-row" key={item.id}>
+                        <div>
+                          <strong>{item.name}</strong>
+                          <span>
+                            {item.type === "food" ? "Food" : item.type === "stay" ? "Stay" : "Stop"}
+                            {item.rating ? ` · ★ ${item.rating.toFixed(1)}` : ""}
+                          </span>
+                        </div>
+                        <button
+                          className={`btn btn-sm ${added ? "btn-outline is-added" : "btn-primary"}`}
+                          type="button"
+                          onClick={() => onToggleCustomPlace && onToggleCustomPlace(item)}
+                        >
+                          {added ? "Added ✓" : "Tick +"}
+                        </button>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+
             <div className="panel">
-              <h3>Add destinations</h3>
+              <h3>Add Maharashtra heritage stops</h3>
               {availableStops.length === 0 ? (
                 <p className="sample-note" style={{ marginTop: 8 }}>Every curated destination is currently in your itinerary.</p>
               ) : (

@@ -99,16 +99,27 @@ function AppShell() {
   useEffect(() => {
     try {
       if (customJourney) {
-        // Persist non-expiring metadata only (never cache Google Maps photo URIs in localStorage)
-        const stripPhotos = (arr = []) => arr.map(({ photoUrl, ...rest }) => rest);
-        const { photoUrl: _mainPhoto, ...mainMeta } = customJourney.mainPlace || {};
+        // Persist non-expiring metadata & Wikipedia heritage stories (never cache Google photo URIs)
+        const stripGooglePhotos = (arr = []) =>
+          arr.map((item) => {
+            if (item?.photoUrl && !item.photoUrl.includes("wikimedia.org") && !item.photoUrl.includes("wikipedia.org")) {
+              const { photoUrl, ...rest } = item;
+              return rest;
+            }
+            return item;
+          });
+        const mainMeta = { ...(customJourney.mainPlace || {}) };
+        if (mainMeta.photoUrl && !mainMeta.photoUrl.includes("wikimedia.org") && !mainMeta.photoUrl.includes("wikipedia.org")) {
+          delete mainMeta.photoUrl;
+        }
         localStorage.setItem(
           JOURNEY_KEY,
           JSON.stringify({
             mainPlace: mainMeta,
-            stops: stripPhotos(customJourney.stops),
-            food: stripPhotos(customJourney.food),
-            stays: stripPhotos(customJourney.stays),
+            stops: stripGooglePhotos(customJourney.stops),
+            food: stripGooglePhotos(customJourney.food),
+            stays: stripGooglePhotos(customJourney.stays),
+            heritageStories: customJourney.heritageStories || [],
             updatedAt: customJourney.updatedAt
           })
         );
@@ -202,7 +213,11 @@ function AppShell() {
       <a className="skip-link" href="#main">
         Skip to main content
       </a>
-      <Navbar favCount={favourites.length} onOpenSearch={openSearch} />
+      <Navbar
+        favCount={favourites.length}
+        activePlaceName={customJourney?.mainPlace?.name || ""}
+        onOpenSearch={openSearch}
+      />
       <main id="main">
         <Suspense fallback={<RouteFallback />}>
           <Routes>
@@ -227,8 +242,12 @@ function AppShell() {
                 <DestinationsPage
                   favourites={favourites}
                   selectedIds={itinerary.selectedIds}
+                  customJourney={customJourney}
+                  customPlanItems={customPlanItems}
                   onToggleFav={toggleFav}
                   onToggleStop={toggleStop}
+                  onToggleCustomPlace={toggleCustomPlace}
+                  onClearCustomJourney={clearCustomJourney}
                 />
               }
             />
@@ -243,7 +262,15 @@ function AppShell() {
                 />
               }
             />
-            <Route path="/heritage" element={<HeritagePage />} />
+            <Route
+              path="/heritage"
+              element={
+                <HeritagePage
+                  customJourney={customJourney}
+                  onClearCustomJourney={clearCustomJourney}
+                />
+              }
+            />
             <Route
               path="/map"
               element={
@@ -251,6 +278,7 @@ function AppShell() {
                   customPlanItems={customPlanItems}
                   onToggleCustomPlace={toggleCustomPlace}
                   onSetCustomJourney={setCustomJourney}
+                  onResetToMaharashtra={clearCustomJourney}
                 />
               }
             />
@@ -260,7 +288,9 @@ function AppShell() {
                 <PlannerPage
                   itinerary={itinerary}
                   savedItineraries={savedItineraries}
+                  customJourney={customJourney}
                   customPlanItems={customPlanItems}
+                  onToggleCustomPlace={toggleCustomPlace}
                   onRemoveCustomPlace={removeCustomPlace}
                   onSetItinerary={(patch) => setItinerary((prev) => ({ ...prev, ...patch }))}
                   onToggleStop={toggleStop}

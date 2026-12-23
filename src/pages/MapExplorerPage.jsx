@@ -13,6 +13,7 @@ import {
   BedDouble,
   Check,
   ExternalLink,
+  Globe,
   KeyRound,
   Landmark,
   Loader2,
@@ -22,17 +23,18 @@ import {
   Send,
   Utensils
 } from "lucide-react";
+import { fetchPlaceSummary, fetchWorldHeritageStories } from "../utils/worldData.js";
 
 const DEFAULT_CENTER = { lat: 19.5678, lng: 74.2115 }; // Sangamner, Maharashtra
 const SESSION_KEY_STORAGE = "sahyadri_demo_maps_key";
 
 const QUICK_LOCATIONS = [
-  { label: "Sangamner, India", lat: 19.5678, lng: 74.2115 },
-  { label: "Chhatrapati Sambhajinagar", lat: 19.8762, lng: 75.3433 },
-  { label: "Raigad, Maharashtra", lat: 18.2347, lng: 73.4464 },
-  { label: "Jaipur, India", lat: 26.9124, lng: 75.7873 },
-  { label: "Paris, France", lat: 48.8566, lng: 2.3522 },
-  { label: "Kyoto, Japan", lat: 35.0116, lng: 135.7681 }
+  { label: "France", lat: 46.6034, lng: 1.8883, zoom: 6, radius: 50000 },
+  { label: "Paris, France", lat: 48.8566, lng: 2.3522, zoom: 12, radius: 15000 },
+  { label: "Kyoto, Japan", lat: 35.0116, lng: 135.7681, zoom: 12, radius: 15000 },
+  { label: "Rome, Italy", lat: 41.9028, lng: 12.4964, zoom: 12, radius: 15000 },
+  { label: "Jaipur, India", lat: 26.9124, lng: 75.7873, zoom: 12, radius: 15000 },
+  { label: "Sangamner, India", lat: 19.5678, lng: 74.2115, zoom: 11, radius: 12000 }
 ];
 
 const PLACE_GROUPS = [
@@ -128,11 +130,12 @@ function safePhotoData(place) {
   }
 }
 
-function InteractiveMapWorkspace({ customPlanItems, onToggleCustomPlace, onSetCustomJourney }) {
+function InteractiveMapWorkspace({ customPlanItems, onToggleCustomPlace, onSetCustomJourney, onResetToMaharashtra }) {
   const map = useMap();
   const placesLib = useMapsLibrary("places");
 
   const [selectedCenter, setSelectedCenter] = useState(DEFAULT_CENTER);
+  const [selectedRadius, setSelectedRadius] = useState(12000);
   const [locationLabel, setLocationLabel] = useState("Sangamner, Maharashtra");
   const [searchInput, setSearchInput] = useState("");
   const [suggestions, setSuggestions] = useState([]);
@@ -149,6 +152,9 @@ function InteractiveMapWorkspace({ customPlanItems, onToggleCustomPlace, onSetCu
   const lastSearchKeyRef = useRef("");
   const lastNearbyKeyRef = useRef("");
   const inFlightNearbyRef = useRef(null);
+  // Do NOT overwrite the curated Maharashtra/India homepage just from visiting /map;
+  // only switch the whole site once the user actively picks a country, city, or map pin.
+  const userPickedRef = useRef(false);
 
   const centerKey = serializeCoord(selectedCenter);
 
@@ -200,8 +206,9 @@ function InteractiveMapWorkspace({ customPlanItems, onToggleCustomPlace, onSetCu
       try {
         const promise = (async () => {
           const { Place, SearchNearbyRankPreference } = placesLib;
-          // Fetch main destination Wikipedia photo in parallel with Nearby Search
-          const mainWikiPromise = fetchWikiPhoto(locationLabel);
+          // Fetch main destination Wikipedia summary + heritage stories in parallel with Nearby Search
+          const mainSummaryPromise = fetchPlaceSummary(locationLabel);
+          const heritagePromise = fetchWorldHeritageStories(locationLabel);
           const entries = await Promise.all(
             PLACE_GROUPS.map(async (group) => {
               const { places } = await Place.searchNearby({
@@ -217,18 +224,23 @@ function InteractiveMapWorkspace({ customPlanItems, onToggleCustomPlace, onSetCu
                 ],
                 locationRestriction: {
                   center: selectedCenter,
-                  radius: 12000
+                  radius: selectedRadius
                 },
                 includedPrimaryTypes: group.includedPrimaryTypes,
-                maxResultCount: 6,
+                maxResultCount: 8,
                 rankPreference: SearchNearbyRankPreference.POPULARITY
               });
               const topPlaces = (places || []).filter((p) => p.location);
               const mapped = await Promise.all(
                 topPlaces.map(async (p, idx) => {
                   let photoMeta = safePhotoData(p);
-                  if (!photoMeta.photoUrl && group.id === "stop" && idx < 5) {
-                    photoMeta = await fetchWikiPhoto(p.displayName, locationLabel);
+                  if (!photoMeta.photoUrl && group.id === "stop" && idx < 6) {
+                    const summary = await fetchPlaceSummary(p.displayName, locationLabel);
+                    photoMeta = {
+                      photoUrl: summary.photoUrl,
+                      attribution: summary.attribution,
+                      attributionUrl: summary.sourceUrl
+                    };
                   }
                   return {
                     id: `gmp_${p.id}`,
@@ -251,20 +263,26 @@ function InteractiveMapWorkspace({ customPlanItems, onToggleCustomPlace, onSetCu
               return [group.id, mapped];
             })
           );
-          const mainWikiPhoto = await mainWikiPromise;
-          return { grouped: Object.fromEntries(entries), mainWikiPhoto };
+          const [mainSummary, heritageStories] = await Promise.all([mainSummaryPromise, heritagePromise]);
+          return { grouped: Object.fromEntries(entries), mainSummary, heritageStories };
         })();
 
         inFlightNearbyRef.current = { key: centerKey, promise };
-        const { grouped, mainWikiPhoto } = await promise;
+        const { grouped, mainSummary, heritageStories } = await promise;
         if (!cancelled) {
           lastNearbyKeyRef.current = centerKey;
           setResults(grouped);
           setActiveMarker(null);
-          // Sync live selected destination + sub-places with photos to Home's Paper Plane Journey!
-          if (typeof onSetCustomJourney === "function") {
+          // Only transform the whole website once the user actively picks a location
+          if (userPickedRef.current && typeof onSetCustomJourney === "function") {
             const heroPhotoObj =
-              (mainWikiPhoto.photoUrl ? mainWikiPhoto : null) ||
+              (mainSummary.photoUrl
+                ? {
+                    photoUrl: mainSummary.photoUrl,
+                    attribution: mainSummary.attribution,
+                    attributionUrl: mainSummary.sourceUrl
+                  }
+                : null) ||
               grouped.stop?.find((x) => x.photoUrl) ||
               grouped.food?.find((x) => x.photoUrl) ||
               grouped.stay?.find((x) => x.photoUrl) ||
@@ -272,6 +290,11 @@ function InteractiveMapWorkspace({ customPlanItems, onToggleCustomPlace, onSetCu
             onSetCustomJourney({
               mainPlace: {
                 name: locationLabel,
+                description: mainSummary.description || "Selected worldwide destination",
+                overview:
+                  mainSummary.extract ||
+                  `Live stops, food, stays, and heritage stories fetched for ${locationLabel}.`,
+                sourceUrl: mainSummary.sourceUrl || "",
                 lat: selectedCenter.lat,
                 lng: selectedCenter.lng,
                 photoUrl: heroPhotoObj?.photoUrl || null,
@@ -282,6 +305,7 @@ function InteractiveMapWorkspace({ customPlanItems, onToggleCustomPlace, onSetCu
               stops: grouped.stop || [],
               food: grouped.food || [],
               stays: grouped.stay || [],
+              heritageStories: heritageStories || [],
               updatedAt: Date.now()
             });
           }
@@ -289,10 +313,43 @@ function InteractiveMapWorkspace({ customPlanItems, onToggleCustomPlace, onSetCu
       } catch (err) {
         if (!cancelled) {
           lastNearbyKeyRef.current = centerKey;
+          const rawMsg = err?.message || "";
+          const isQuota = /429|RESOURCE_EXHAUSTED|quota/i.test(rawMsg);
           setNearbyError(
-            err?.message ||
-              "Nearby Search (New) failed. Ensure Places API (New) is enabled on your API key or Maps Demo Key."
+            isQuota
+              ? "Google Places daily quota reached for this demo key — showing live Wikipedia overview & heritage stories for this destination instead."
+              : rawMsg || "Nearby Search (New) failed. Ensure Places API (New) is enabled on your API key or Maps Demo Key."
           );
+          // Even when Google Places hits daily quota, still switch Hero & Heritage live via Wikipedia
+          if (userPickedRef.current && typeof onSetCustomJourney === "function") {
+            const [mainSummary, heritageStories] = await Promise.all([
+              fetchPlaceSummary(locationLabel),
+              fetchWorldHeritageStories(locationLabel)
+            ]);
+            if (!cancelled) {
+              onSetCustomJourney({
+                mainPlace: {
+                  name: locationLabel,
+                  description: mainSummary.description || "Selected worldwide destination",
+                  overview:
+                    mainSummary.extract ||
+                    `Selected destination: ${locationLabel}. Open Google Maps for live nearby dining and lodging.`,
+                  sourceUrl: mainSummary.sourceUrl || "",
+                  lat: selectedCenter.lat,
+                  lng: selectedCenter.lng,
+                  photoUrl: mainSummary.photoUrl || null,
+                  attribution: mainSummary.attribution || "",
+                  attributionUrl: mainSummary.sourceUrl || "",
+                  googleMapsURI: `https://www.google.com/maps/search/?api=1&query=${selectedCenter.lat.toFixed(5)},${selectedCenter.lng.toFixed(5)}`
+                },
+                stops: [],
+                food: [],
+                stays: [],
+                heritageStories: heritageStories || [],
+                updatedAt: Date.now()
+              });
+            }
+          }
         }
       } finally {
         if (!cancelled) setIsLoadingNearby(false);
@@ -308,12 +365,14 @@ function InteractiveMapWorkspace({ customPlanItems, onToggleCustomPlace, onSetCu
   }, [placesLib, centerKey]);
 
   const moveCamera = useCallback(
-    (lat, lng, label) => {
+    (lat, lng, label, zoom = 12, radius = 15000) => {
+      userPickedRef.current = true;
+      setSelectedRadius(Math.min(50000, radius));
       setSelectedCenter({ lat, lng });
       setLocationLabel(label);
       if (map) {
         map.panTo({ lat, lng });
-        map.setZoom(12);
+        map.setZoom(zoom);
       }
     },
     [map]
@@ -322,15 +381,20 @@ function InteractiveMapWorkspace({ customPlanItems, onToggleCustomPlace, onSetCu
   const handleSelectSuggestion = async (suggestion) => {
     try {
       const place = suggestion.placePrediction.toPlace();
-      await place.fetchFields({ fields: ["displayName", "location", "formattedAddress"] });
+      await place.fetchFields({ fields: ["displayName", "location", "formattedAddress", "types"] });
       sessionTokenRef.current = null; // Reset session token after selection
       setSuggestions([]);
       if (place.location) {
         const lat = typeof place.location.lat === "function" ? place.location.lat() : place.location.lat;
         const lng = typeof place.location.lng === "function" ? place.location.lng() : place.location.lng;
         const label = place.displayName || place.formattedAddress || searchInput;
+        const types = place.types || [];
+        const isCountry = types.includes("country");
+        const isState = types.includes("administrative_area_level_1");
+        const zoom = isCountry ? 6 : isState ? 8 : 12;
+        const radius = isCountry ? 50000 : isState ? 40000 : 15000;
         setSearchInput(label);
-        moveCamera(lat, lng, label);
+        moveCamera(lat, lng, label, zoom, radius);
       }
     } catch (err) {
       setSearchError(err?.message || "Could not load selected place details.");
@@ -390,11 +454,29 @@ function InteractiveMapWorkspace({ customPlanItems, onToggleCustomPlace, onSetCu
               key={q.label}
               type="button"
               className="chip-btn"
-              onClick={() => moveCamera(q.lat, q.lng, q.label)}
+              onClick={() => moveCamera(q.lat, q.lng, q.label, q.zoom || 12, q.radius || 15000)}
             >
+              <Globe size={13} aria-hidden="true" style={{ marginRight: 4, verticalAlign: "-2px" }} />
               {q.label}
             </button>
           ))}
+          <button
+            type="button"
+            className="chip-btn"
+            onClick={() => {
+              userPickedRef.current = false;
+              setSelectedRadius(12000);
+              setSelectedCenter(DEFAULT_CENTER);
+              setLocationLabel("Sangamner, Maharashtra");
+              if (map) {
+                map.panTo(DEFAULT_CENTER);
+                map.setZoom(11);
+              }
+              if (typeof onResetToMaharashtra === "function") onResetToMaharashtra();
+            }}
+          >
+            Default: Maharashtra / India
+          </button>
         </div>
 
         <div className="map-frame">
@@ -599,7 +681,7 @@ function InteractiveMapWorkspace({ customPlanItems, onToggleCustomPlace, onSetCu
   );
 }
 
-export default function MapExplorerPage({ customPlanItems, onToggleCustomPlace, onSetCustomJourney }) {
+export default function MapExplorerPage({ customPlanItems, onToggleCustomPlace, onSetCustomJourney, onResetToMaharashtra }) {
   const envKey = import.meta.env.VITE_GOOGLE_MAPS_API_KEY || "";
   const [sessionKey, setSessionKey] = useState(() => {
     try {
@@ -699,6 +781,7 @@ export default function MapExplorerPage({ customPlanItems, onToggleCustomPlace, 
                 customPlanItems={customPlanItems}
                 onToggleCustomPlace={onToggleCustomPlace}
                 onSetCustomJourney={onSetCustomJourney}
+                onResetToMaharashtra={onResetToMaharashtra}
               />
             </APIProvider>
           </>

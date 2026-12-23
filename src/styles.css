@@ -3970,3 +3970,37 @@ dialog.search-modal {
   border-top-color: var(--accent);
   animation: sahyadriSpin 0.8s linear infinite;
 }
+
+.nav-world-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  border-radius: var(--radius-pill);
+  border: 1px solid rgba(255, 255, 255, 0.34);
+  background: rgba(45, 74, 62, 0.85);
+  color: #ffffff;
+  font-size: 0.78rem;
+  font-weight: 600;
+  text-decoration: none;
+  white-space: nowrap;
+  max-width: 140px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.site-header.is-scrolled .nav-world-pill {
+  background: var(--forest-tint);
+  border-color: rgba(45, 74, 62, 0.28);
+  color: var(--forest);
+}
+
+@media (max-width: 1120px) {
+  .nav-world-pill {
+    display: none;
+  }
+
+  .site-nav {
+    gap: 16px;
+  }
+}

@@ -1,9 +1,10 @@
 import { useEffect, useState } from "react";
 import { NavLink, Link, useLocation } from "react-router-dom";
-import { Heart, Menu, Search, X } from "lucide-react";
+import { Globe, Heart, Menu, Search, X } from "lucide-react";
 import { PlaneIcon } from "./Icons.jsx";
 
-export default function Navbar({ favCount, onOpenSearch }) {
+export default function Navbar({ favCount, activePlaceName = "", onOpenSearch }) {
+  const shortPlace = activePlaceName ? activePlaceName.split(",")[0].trim() : "";
   const [scrolled, setScrolled] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const location = useLocation();
@@ -52,6 +53,12 @@ export default function Navbar({ favCount, onOpenSearch }) {
           </nav>
 
           <div className="header-actions">
+            {shortPlace && (
+              <Link className="nav-world-pill" to="/map" title={`Active destination: ${activePlaceName} (click to change)`}>
+                <Globe size={13} aria-hidden="true" />
+                <span>{shortPlace}</span>
+              </Link>
+            )}
             <button
               className="nav-icon-btn"
               type="button"

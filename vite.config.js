@@ -6,7 +6,7 @@ export default defineConfig({
   // Relative base ensures GitHub Pages, Netlify, and Vercel subpaths resolve assets cleanly
   base: "./",
   build: {
-    outDir: "docs",
+    outDir: "dist",
     emptyOutDir: true,
     rollupOptions: {
       output: {

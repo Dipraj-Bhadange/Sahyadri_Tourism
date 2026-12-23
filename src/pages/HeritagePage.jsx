@@ -1,28 +1,85 @@
+import { useState } from "react";
 import { Link } from "react-router-dom";
-import { ArrowRight } from "lucide-react";
+import { ArrowRight, ExternalLink, Globe, RotateCcw } from "lucide-react";
 import { HERITAGE_STORIES } from "../data/heritageData.js";
 
-export default function HeritagePage() {
+export default function HeritagePage({ customJourney, onClearCustomJourney }) {
+  const hasCustom = Boolean(customJourney && customJourney.heritageStories?.length);
+  const [showDefault, setShowDefault] = useState(false);
+
+  const isWorld = hasCustom && !showDefault;
+  const stories = isWorld ? customJourney.heritageStories : HERITAGE_STORIES;
+  const placeName = customJourney?.mainPlace?.name || "";
+
   return (
     <div className="page-shell">
       <div className="container">
         <div className="page-intro">
-          <h1>Heritage, Culture &amp; Regional Stories</h1>
-          <p>
-            Beyond monuments and viewpoints lies the lived craft of Maharashtra — interlocking basalt temples, timber-courtyard homes, handwoven textiles, festivals, and regional flavours.
-          </p>
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-end", gap: 16, flexWrap: "wrap" }}>
+            <div>
+              <h1>
+                {isWorld
+                  ? `Heritage, Culture & Cuisine — ${placeName}`
+                  : "Heritage, Culture & Regional Stories"}
+              </h1>
+              <p>
+                {isWorld
+                  ? `Live encyclopaedic chapters covering the history, architecture, culture, and cuisine of ${placeName}.`
+                  : "Beyond monuments and viewpoints lies the lived craft of Maharashtra — interlocking basalt temples, timber-courtyard homes, handwoven textiles, festivals, and regional flavours."}
+              </p>
+            </div>
+            <div className="stop-actions">
+              {hasCustom && (
+                <button
+                  type="button"
+                  className="btn btn-outline btn-sm"
+                  onClick={() => setShowDefault((prev) => !prev)}
+                >
+                  {isWorld ? "View Maharashtra Stories" : `Back to ${placeName.split(",")[0]}`}
+                </button>
+              )}
+              <Link className="btn btn-primary btn-sm" to="/map">
+                <Globe size={15} />
+                Pick Any Country / City
+              </Link>
+              {hasCustom && (
+                <button type="button" className="icon-btn" title="Reset to Maharashtra" aria-label="Reset to Maharashtra" onClick={onClearCustomJourney}>
+                  <RotateCcw size={15} />
+                </button>
+              )}
+            </div>
+          </div>
         </div>
 
         <div className="heritage-feature-list">
-          {HERITAGE_STORIES.map((story, idx) => (
+          {stories.map((story, idx) => (
             <article className={`heritage-story-band${idx % 2 === 1 ? " is-reversed" : ""}`} key={story.id}>
               <div className="heritage-story-media">
-                <img src={story.image} alt={story.alt} width="1280" height="840" loading="lazy" />
+                {story.image ? (
+                  <img src={story.image} alt={story.alt || story.title} width="1280" height="840" loading="lazy" decoding="async" />
+                ) : (
+                  <div className="journey-media-fallback">
+                    <Globe size={36} aria-hidden="true" />
+                    <span>{story.title}</span>
+                  </div>
+                )}
               </div>
               <div className="heritage-story-copy">
                 <span className="meta-loc-sm">{story.label}</span>
                 <h2>{story.title}</h2>
                 <p>{story.body}</p>
+                {story.sourceUrl && (
+                  <a
+                    className="btn btn-outline btn-sm"
+                    style={{ marginTop: 18 }}
+                    href={story.sourceUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                  >
+                    Read more on Wikipedia
+                    <ExternalLink size={14} />
+                  </a>
+                )}
               </div>
             </article>
           ))}
@@ -31,7 +88,11 @@ export default function HeritagePage() {
         <div className="planning-cta-band" style={{ marginTop: 64 }}>
           <div>
             <h2>Walk these stories in person.</h2>
-            <p>Explore the destinations tied to each architectural and cultural chapter above.</p>
+            <p>
+              {isWorld
+                ? `Explore popular stops, food spots, and stays around ${placeName}.`
+                : "Explore the destinations tied to each architectural and cultural chapter above."}
+            </p>
           </div>
           <Link className="btn btn-primary" to="/destinations">
             Browse Destinations

@@ -23,7 +23,7 @@ A regional **Tourism and Local Heritage** discovery platform built with **React,
 ## Technology Stack
 
 - **React 18** & **React Router (`HashRouter`)**
-- **Vite 6** (`base: "./"`, `build.outDir: "docs"` for GitHub Pages)
+- **Vite 6** (`base: "./"`, `build.outDir: "dist"` for clean GitHub Actions deployment)
 - **@vis.gl/react-google-maps** & **Places API (New)** + open Wikimedia/Wikipedia summary thumbnail fallback
 - **Lucide React** icons + custom minimal folded paper-plane SVG
 - **Modern CSS3** design tokens and **browser `localStorage`**
@@ -33,30 +33,20 @@ A regional **Tourism and Local Heritage** discovery platform built with **React,
 ```bash
 npm install
 npm run dev      # Local dev server (http://localhost:5173)
-npm run build    # Production build into docs/
-npm run preview  # Preview docs/ locally
+npm run build    # Production build into dist/
+npm run preview  # Preview dist/ locally
 ```
 
 ## Deployment (GitHub Pages / Vercel / Netlify)
 
-### GitHub Pages (`docs/` folder)
-1. Run `npm run build` to populate `docs/` (includes `.nojekyll`, `index.html`, and `assets/`).
-2. Commit and push `docs/` and updated source files to `main`:
-   ```bash
-   git add -A
-   git commit -m "Build GitHub Pages docs output"
-   git push origin main
-   ```
-3. On GitHub → **Settings → Pages → Build and deployment**:
-   - **Source:** Deploy from a branch
-   - **Branch:** `main` · **Folder:** `/docs`
-   - Click **Save** and wait 1–2 minutes for `https://dipraj-bhadange.github.io/Sahyadri_Tourism/` to go live.
-
-> **Security Note:** `.env` is gitignored so your raw key file is never committed. Remember that Vite embeds `VITE_GOOGLE_MAPS_API_KEY` into the built `docs/assets/index-*.js` bundle — before pushing `docs/` publicly, restrict your key in Google Cloud Console by **HTTP Referrer** (`https://dipraj-bhadange.github.io/*` and `http://localhost:5173/*`) and limit it to *Maps JavaScript API* and *Places API (New)*.
+### GitHub Pages (GitHub Actions)
+- `.github/workflows/deploy.yml` builds `dist/` automatically on every push to `main` and deploys it to GitHub Pages (keeping only one `index.html` in the repository).
+- In GitHub → **Settings → Pages → Source**, choose **`GitHub Actions`**.
+- Add `VITE_GOOGLE_MAPS_API_KEY` under **Settings → Secrets and variables → Actions** (never commit `.env`), and restrict the key by HTTP referrer (`https://dipraj-bhadange.github.io/*` and `http://localhost:5173/*`).
 
 ### Vercel / Netlify
-- **Netlify Drop:** Drag `docs/` onto `https://app.netlify.com/drop`.
-- **Vercel / Netlify (Git):** Build command `npm run build`, output directory `docs`.
+- **Netlify Drop:** Run `npm run build` and drag `dist/` onto `https://app.netlify.com/drop`.
+- **Vercel / Netlify (Git):** Build command `npm run build`, output directory `dist`.
 
 ## Documentation
 
