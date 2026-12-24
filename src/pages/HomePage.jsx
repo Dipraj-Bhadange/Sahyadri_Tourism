@@ -17,6 +17,8 @@ import {
 import { DESTINATIONS, HERITAGE_STORIES } from "../data/heritageData.js";
 import FlightRoute from "../components/FlightRoute.jsx";
 import TwilightStory from "../components/TwilightStory.jsx";
+import LiveWeatherChip from "../components/LiveWeatherChip.jsx";
+import SmartPlaceImage from "../components/SmartPlaceImage.jsx";
 import { PlaneIcon } from "../components/Icons.jsx";
 
 export default function HomePage({
@@ -36,20 +38,11 @@ export default function HomePage({
   // Dynamic Hero media & content when user picks ANY country/city worldwide
   const heroBg = isCustom && customJourney.mainPlace.photoUrl
     ? customJourney.mainPlace.photoUrl
-    : "assets/humayuns-tomb-hero.jpg";
+    : "assets/humayuns-tomb-hero.webp";
 
   const originThumb = isCustom
-    ? customJourney.mainPlace.photoUrl || customJourney.stops?.[0]?.photoUrl || "assets/sangamner-valley.jpg"
-    : "assets/sangamner-valley.jpg";
-
-  const topCustomStop = isCustom ? customJourney.stops?.[0] : null;
-  const heroPinTitle = isCustom ? (topCustomStop?.name || shortName) : "Ellora Caves";
-  const heroPinMeta = isCustom
-    ? (topCustomStop?.rating ? `★ ${topCustomStop.rating.toFixed(1)} · Popular stop` : "Selected worldwide stop")
-    : "UNESCO · Marathwada";
-  const heroPinThumb = isCustom
-    ? (topCustomStop?.photoUrl || customJourney.mainPlace.photoUrl || "assets/ellora-kailasa.jpg")
-    : "assets/ellora-kailasa.jpg";
+    ? customJourney.mainPlace.photoUrl || customJourney.stops?.[0]?.photoUrl || "assets/sangamner-valley.webp"
+    : "assets/sangamner-valley.webp";
 
   const customStops = isCustom ? customJourney.stops || [] : [];
   const customFood = isCustom ? customJourney.food || [] : [];
@@ -57,7 +50,53 @@ export default function HomePage({
   const customStories = isCustom ? customJourney.heritageStories || [] : [];
   const tickedIds = new Set((customPlanItems || []).map((x) => x.id));
 
-  // Default Maharashtra fallbacks
+  // Only show a stop in the Hero right-side pin card when it belongs to this destination (never leak another globe city like Paris onto Tokyo!)
+  const topCustomStop = isCustom ? customStops[0] : null;
+  const matchingLocalStop = isCustom
+    ? customStops.find((s) => !String(s.id || "").startsWith("globe_") && s.name)
+    : null;
+  const heroPinTitle = isCustom ? (matchingLocalStop?.name || shortName) : "Ellora Caves";
+  const heroPinMeta = isCustom
+    ? (matchingLocalStop?.rating
+        ? `★ ${matchingLocalStop.rating.toFixed(1)} · Popular stop`
+        : matchingLocalStop?.source === "wikipedia"
+          ? "Nearby landmark · Wikipedia"
+          : (customJourney.mainPlace.description || "Selected worldwide destination"))
+    : "UNESCO · Marathwada";
+  const heroPinThumb = isCustom
+    ? (matchingLocalStop?.photoUrl || customJourney.mainPlace.photoUrl || "assets/ellora-kailasa.webp")
+    : "assets/ellora-kailasa.webp";
+  const heroPinUrl = isCustom
+    ? (matchingLocalStop?.googleMapsURI || customJourney.mainPlace.googleMapsURI || "")
+    : "";
+
+  // Clean sentence-bounded summary (requires whitespace after punctuation so "2.04 million" never splits!)
+  const cleanHeroOverview = (() => {
+    if (!isCustom) {
+      return "SAHYADRI connects Sangamner, Ahilyanagar, and any country or city worldwide into one live discovery guide.";
+    }
+    const raw = (customJourney.mainPlace.overview || "").replace(/\s+/g, " ").trim();
+    if (!raw) return `Explore heritage, culture, landscapes, and routes across ${activeName}.`;
+    const firstSentence = raw.match(/^.+?[.!?](?=\s|$)/);
+    const short = firstSentence ? firstSentence[0] : raw;
+    return short.length > 165 ? `${short.slice(0, 162).replace(/\s+\S*$/, "")}…` : short;
+  })();
+
+  const isGlobeOnly = isCustom && customStops.length > 0 && customStops.every((s) => String(s.id || "").startsWith("globe_"));
+  const customHeroFacts = isCustom
+    ? [
+        customStops.length > 0
+          ? { value: String(customStops.length), label: isGlobeOnly ? "Route stops" : "Popular stops" }
+          : null,
+        customFood.length > 0 ? { value: String(customFood.length), label: "Food spots" } : null,
+        customStays.length > 0 ? { value: String(customStays.length), label: "Stays found" } : null,
+        customStories.length > 0 ? { value: String(customStories.length), label: "Heritage chapters" } : null,
+        { value: "Live", label: "Wikipedia overview" },
+        { value: "Global", label: "3D Globe enabled" }
+      ]
+        .filter(Boolean)
+        .slice(0, 3)
+    : [];
   const featured = DESTINATIONS.filter((d) => d.featured).slice(0, 4);
   const hiddenGems = DESTINATIONS.filter((d) => d.hiddenGem);
   const [heroLead, ...heroOthers] = featured;
@@ -96,39 +135,44 @@ export default function HomePage({
           </div>
 
           <div className="hero-summary-bar">
-            <p>
-              {isCustom
-                ? (customJourney.mainPlace.overview?.slice(0, 175) + (customJourney.mainPlace.overview?.length > 175 ? "…" : ""))
-                : "SAHYADRI connects Sangamner, Ahilyanagar, and any country or city worldwide into one live discovery guide."}
-            </p>
-            <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-              <Link className="btn btn-light btn-pill btn-sm" to="/map">
-                <Globe size={14} />
-                {isCustom ? "Change place" : "Pick any place"}
-              </Link>
+            <LiveWeatherChip
+              lat={isCustom ? customJourney.mainPlace.lat : 19.5678}
+              lng={isCustom ? customJourney.mainPlace.lng : 74.2115}
+              label={activeName}
+              variant="dark"
+            />
+            <p>{cleanHeroOverview}</p>
+            <div className="hero-summary-actions">
               <Link className="btn btn-gold btn-pill btn-sm" to="/destinations">
                 Explore
                 <ArrowUpRight size={15} />
               </Link>
+              <Link className="btn btn-light btn-pill btn-sm" to="/map">
+                <Globe size={14} />
+                {isCustom ? "Change place" : "Worldwide map"}
+              </Link>
+              {isCustom && (
+                <button
+                  className="btn btn-outline btn-pill btn-sm"
+                  style={{ color: "#fff", borderColor: "rgba(255,255,255,0.42)" }}
+                  type="button"
+                  onClick={onClearCustomJourney}
+                >
+                  <RotateCcw size={13} />
+                  Reset to Maharashtra
+                </button>
+              )}
             </div>
           </div>
 
           <div className="hero-facts" aria-label="Live discovery metrics">
             {isCustom ? (
-              <>
-                <div className="hero-fact">
-                  <strong>{customStops.length}</strong>
-                  <span>Popular stops</span>
+              customHeroFacts.map((fact) => (
+                <div className="hero-fact" key={fact.label}>
+                  <strong>{fact.value}</strong>
+                  <span>{fact.label}</span>
                 </div>
-                <div className="hero-fact">
-                  <strong>{customFood.length}</strong>
-                  <span>Food spots</span>
-                </div>
-                <div className="hero-fact">
-                  <strong>{customStays.length}</strong>
-                  <span>Stays found</span>
-                </div>
-              </>
+              ))
             ) : (
               <>
                 <div className="hero-fact">
@@ -148,19 +192,13 @@ export default function HomePage({
           </div>
 
           {isCustom ? (
-            <div style={{ display: "flex", gap: 12, alignItems: "flex-end", flexWrap: "wrap" }}>
-              <Link className="hero-preview-card" to="/destinations" aria-label={`Explore ${activeName}`}>
-                <img src={originThumb} alt={`${activeName} preview`} width="1100" height="825" />
-                <span className="hero-preview-overlay">
-                  <span className="hero-preview-tag">{shortName} &middot; Active</span>
-                  <span className="hero-preview-note">Explore all &rarr;</span>
-                </span>
-              </Link>
-              <button className="btn btn-outline btn-sm" style={{ color: "#fff", borderColor: "rgba(255,255,255,0.45)" }} type="button" onClick={onClearCustomJourney}>
-                <RotateCcw size={14} />
-                Reset to Maharashtra
-              </button>
-            </div>
+            <Link className="hero-preview-card" to="/destinations" aria-label={`Explore ${activeName}`}>
+              <img src={originThumb} alt={`${activeName} preview`} width="1100" height="825" />
+              <span className="hero-preview-overlay">
+                <span className="hero-preview-tag">{shortName} &middot; Active</span>
+                <span className="hero-preview-note">Explore all &rarr;</span>
+              </span>
+            </Link>
           ) : (
             <Link className="hero-preview-card" to="/destinations/sangamner" aria-label="Explore Sangamner & Pravara Valley">
               <img src={originThumb} alt="Golden hour light over the Pravara river valley near Sangamner" width="1280" height="960" />
@@ -177,8 +215,8 @@ export default function HomePage({
             <div className="hero-pin-card-text">
               <strong>{heroPinTitle}</strong>
               <span>{heroPinMeta}</span>
-              {isCustom && topCustomStop?.googleMapsURI ? (
-                <a className="icon-btn icon-btn-dark" href={topCustomStop.googleMapsURI} target="_blank" rel="noopener noreferrer" aria-label={`Open ${heroPinTitle} in Google Maps`}>
+              {isCustom && heroPinUrl ? (
+                <a className="icon-btn icon-btn-dark" href={heroPinUrl} target="_blank" rel="noopener noreferrer" aria-label={`Open ${heroPinTitle} in Google Maps`}>
                   <ExternalLink size={15} />
                 </a>
               ) : (
@@ -224,6 +262,7 @@ export default function HomePage({
           </div>
 
           {isCustom ? (
+            !isGlobeOnly && topCustomStop ? (
             <div className="featured-mosaic">
               {topCustomStop && (
                 <article className="featured-lead">
@@ -244,7 +283,7 @@ export default function HomePage({
                     </span>
                     <h3>{topCustomStop.name}</h3>
                     <p>
-                      {topCustomStop.rating ? `Rated ★ ${topCustomStop.rating.toFixed(1)}` : "Popular Google Maps attraction"}
+                      {topCustomStop.rating ? `Rated ★ ${topCustomStop.rating.toFixed(1)}` : topCustomStop.source === "wikipedia" ? "Verified nearby landmark via Wikipedia" : "Popular Google Maps attraction"}
                       {topCustomStop.ratingCount ? ` (${topCustomStop.ratingCount.toLocaleString()} reviews)` : ""}
                       {" · Top highlight discovered near "}
                       {shortName}.
@@ -295,6 +334,68 @@ export default function HomePage({
                 ))}
               </div>
             </div>
+            ) : (
+            <div className="featured-mosaic">
+              <article className="featured-lead">
+                <Link to="/map" className="featured-media-wrap">
+                  <img
+                    src={heroBg}
+                    alt={`${activeName} landmark view`}
+                    width="1100"
+                    height="825"
+                    loading="lazy"
+                    decoding="async"
+                  />
+                </Link>
+                <div className="featured-copy">
+                  <span className="meta-loc">
+                    <MapPin size={14} aria-hidden="true" />
+                    {activeName}
+                  </span>
+                  <h3>{shortName} Overview</h3>
+                  <p>{cleanHeroOverview}</p>
+                  <div className="stop-actions">
+                    <Link className="btn btn-primary btn-sm" to="/map">
+                      <Globe size={14} />
+                      Open Google Map for live stops
+                    </Link>
+                    {customJourney.mainPlace.sourceUrl && (
+                      <a className="btn btn-outline btn-sm" href={customJourney.mainPlace.sourceUrl} target="_blank" rel="noopener noreferrer">
+                        Read overview
+                        <ExternalLink size={14} />
+                      </a>
+                    )}
+                  </div>
+                </div>
+              </article>
+
+              <div className="featured-side-stack">
+                {customStories.filter((st) => st.image).slice(0, 3).map((story) => (
+                  <a
+                    className="featured-compact"
+                    key={story.id}
+                    href={story.sourceUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                  >
+                    <SmartPlaceImage
+                      src={story.image || ""}
+                      alt={story.alt || story.title}
+                      fallbackQuery={story.title}
+                      cityHint={activeName}
+                      width="400"
+                      height="300"
+                    />
+                    <div>
+                      <span className="meta-loc-sm">{story.label}</span>
+                      <h3>{story.title}</h3>
+                      <p>{story.body.slice(0, 96)}{story.body.length > 96 ? "…" : ""}</p>
+                    </div>
+                  </a>
+                ))}
+              </div>
+            </div>
+            )
           ) : (
             <div className="featured-mosaic">
               {heroLead && (
@@ -378,9 +479,14 @@ export default function HomePage({
           <div className="heritage-preview-grid">
             {displayedStories.map((story) => (
               <article className="heritage-editorial-tile" key={story.id}>
-                {story.image && (
-                  <img src={story.image} alt={story.alt || story.title} width="960" height="640" loading="lazy" decoding="async" />
-                )}
+                <SmartPlaceImage
+                  src={story.image || ""}
+                  alt={story.alt || story.title}
+                  fallbackQuery={story.title}
+                  cityHint={isCustom ? activeName : ""}
+                  width="960"
+                  height="640"
+                />
                 <div>
                   <span className="meta-loc-sm">{story.label}</span>
                   <h3>{story.title}</h3>

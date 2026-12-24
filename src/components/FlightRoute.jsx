@@ -18,6 +18,7 @@ import {
   Utensils
 } from "lucide-react";
 import { JOURNEY_STOPS, STOP_BRANCHES } from "../data/heritageData.js";
+import SmartPlaceImage from "./SmartPlaceImage.jsx";
 import { FoldedPaperPlane, PlaneIcon } from "./Icons.jsx";
 
 const easeInOutCubic = (t) => (t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2);
@@ -56,7 +57,7 @@ const TreeBranchesDefault = memo(function TreeBranchesDefault({ stopId }) {
   );
 });
 
-function TreeBranchesLive({ title, items, tickedIds, onToggleCustomPlace }) {
+const TreeBranchesLive = memo(function TreeBranchesLive({ title, items, tickedIds, onToggleCustomPlace }) {
   if (!items || !items.length) return null;
   return (
     <div className="tree-branch-wrap" aria-label={title}>
@@ -99,55 +100,9 @@ function TreeBranchesLive({ title, items, tickedIds, onToggleCustomPlace }) {
       </ul>
     </div>
   );
-}
-
-const StopPhoto = memo(function StopPhoto({ src, alt, badge, attribution, attributionUrl }) {
-  const [broken, setBroken] = useState(false);
-
-  useEffect(() => {
-    setBroken(false);
-  }, [src]);
-
-  if (!src || broken) {
-    return (
-      <div className="journey-media-fallback">
-        <MapPin size={32} aria-hidden="true" />
-        <span>{alt || "Destination view"}</span>
-        <span className="stop-order-badge">{badge}</span>
-      </div>
-    );
-  }
-
-  return (
-    <>
-      <img
-        src={src}
-        alt={alt}
-        width="1280"
-        height="960"
-        loading="lazy"
-        decoding="async"
-        onError={() => setBroken(true)}
-      />
-      <span className="stop-order-badge">{badge}</span>
-      {attribution &&
-        (attributionUrl ? (
-          <a
-            className="photo-credit"
-            href={attributionUrl.startsWith("//") ? `https:${attributionUrl}` : attributionUrl}
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Photo: {attribution}
-          </a>
-        ) : (
-          <span className="photo-credit">Photo: {attribution}</span>
-        ))}
-    </>
-  );
 });
 
-export default function FlightRoute({
+const FlightRoute = memo(function FlightRoute({
   selectedIds,
   favourites,
   customJourney = null,
@@ -163,15 +118,17 @@ export default function FlightRoute({
   const basePathRef = useRef(null);
   const progressPathRef = useRef(null);
   const planeRef = useRef(null);
+  const progressPillRef = useRef(null);
+  const hudPctRef = useRef(null);
   const anchorRefs = useRef([]);
   const rowRefs = useRef([]);
-  const geometryRef = useRef({ length: 1, points: [], stopLengths: [] });
+  const geometryRef = useRef({ length: 1, points: [], stopLengths: [], samples: [] });
   const autoFlyTimerRef = useRef(null);
+  const lastPctRef = useRef(0);
 
   const [nodes, setNodes] = useState([]);
   const [activeIdx, setActiveIdx] = useState(0);
   const [isPaused, setIsPaused] = useState(true);
-  const [progressPct, setProgressPct] = useState(0);
   const [hudVisible, setHudVisible] = useState(false);
   const [autoFlying, setAutoFlying] = useState(false);
 
@@ -215,9 +172,12 @@ export default function FlightRoute({
       name: main.name,
       shortName: main.name.split(",")[0].slice(0, 18),
       location: `${main.lat.toFixed(3)}, ${main.lng.toFixed(3)}`,
-      era: "Selected map pin",
+      era: "Selected destination",
       badge: "Main Hub",
-      brief: `Your chosen destination on Google Maps. Explore connected sub-place branches below for live nearby stops (${stops.length}), food spots (${food.length}), and stays (${stays.length}).`,
+      brief:
+        food.length > 0 || stays.length > 0
+          ? `Explore live stops (${stops.length}), food spots (${food.length}), and stays (${stays.length}) connected to ${main.name}.`
+          : `Explore ${stops.length} photographed landmark${stops.length === 1 ? "" : "s"} and heritage chapters for ${main.name}.`,
       significance: "Tick any sub-place branch to add it straight into your Travel Planner.",
       image: main.photoUrl || stops[0]?.photoUrl || "",
       imageAlt: main.name,
@@ -234,9 +194,16 @@ export default function FlightRoute({
       name: p.name,
       shortName: p.name.split(",")[0].slice(0, 18),
       location: p.address || main.name,
-      era: p.rating !== null ? `★ ${p.rating.toFixed(1)} (${(p.ratingCount || 0).toLocaleString()})` : "Google Maps place",
+      era:
+        p.rating !== null
+          ? `★ ${p.rating.toFixed(1)} (${(p.ratingCount || 0).toLocaleString()})`
+          : p.source === "wikipedia"
+            ? "Wikipedia landmark"
+            : p.source === "globe" || String(p.id || "").startsWith("globe_")
+              ? "Selected globe stop"
+              : "Google Maps place",
       badge: `Stop ${idx + 2}`,
-      brief: p.address || `Popular place discovered near ${main.name} via Google Maps Places API (New).`,
+      brief: p.address || `Highlighted destination connected to ${main.name}.`,
       significance: "Part of your custom destination route — tick to include in your Travel Planner.",
       image: p.photoUrl || "",
       imageAlt: p.name,
@@ -255,9 +222,9 @@ export default function FlightRoute({
     const basePath = basePathRef.current;
     const progressPath = progressPathRef.current;
     const plane = planeRef.current;
-    const { length, points, stopLengths } = geometryRef.current;
+    const { length, points, stopLengths, samples } = geometryRef.current;
 
-    if (!section || !stage || !basePath || !progressPath || !plane || !points.length) return;
+    if (!section || !stage || !basePath || !progressPath || !plane || !points.length || !samples.length) return;
 
     const sectionRect = section.getBoundingClientRect();
     const shouldShowHud = sectionRect.top < window.innerHeight * 0.55 && sectionRect.bottom > 180;
@@ -306,10 +273,21 @@ export default function FlightRoute({
       }
     }
 
-    const pt = basePath.getPointAtLength(targetLen);
-    const delta = 7;
-    const pBefore = basePath.getPointAtLength(Math.max(0, targetLen - delta));
-    const pAfter = basePath.getPointAtLength(Math.min(length, targetLen + delta));
+    // Pure JS lookup interpolation (zero getPointAtLength SVG DOM calls per scroll frame!)
+    const sampleAt = (len) => {
+      const f = Math.max(0, Math.min(1, len / Math.max(1, length))) * (samples.length - 1);
+      const i0 = Math.floor(f);
+      const i1 = Math.min(samples.length - 1, i0 + 1);
+      const frac = f - i0;
+      return {
+        x: samples[i0].x + (samples[i1].x - samples[i0].x) * frac,
+        y: samples[i0].y + (samples[i1].y - samples[i0].y) * frac
+      };
+    };
+    const pt = sampleAt(targetLen);
+    const delta = 8;
+    const pBefore = sampleAt(targetLen - delta);
+    const pAfter = sampleAt(targetLen + delta);
     let angleDeg = (Math.atan2(pAfter.y - pBefore.y, pAfter.x - pBefore.x) * 180) / Math.PI;
     if (paused && !isCompact()) angleDeg *= 0.25;
 
@@ -318,7 +296,12 @@ export default function FlightRoute({
     progressPath.style.strokeDashoffset = `${Math.max(0, length - targetLen).toFixed(1)}`;
 
     const pct = Math.round((targetLen / Math.max(1, length)) * 100);
-    setProgressPct((prev) => (prev === pct ? prev : pct));
+    // Direct DOM text updates eliminate ~100 full React re-renders per scroll pass!
+    if (lastPctRef.current !== pct) {
+      lastPctRef.current = pct;
+      if (progressPillRef.current) progressPillRef.current.textContent = `${pct}% complete`;
+      if (hudPctRef.current) hudPctRef.current.textContent = `${pct}%`;
+    }
     setActiveIdx((prev) => (prev === nearestIdx ? prev : nearestIdx));
     setIsPaused((prev) => (prev === paused ? prev : paused));
   }, [prefersReducedMotion]);
@@ -398,7 +381,7 @@ export default function FlightRoute({
       return bestLen;
     });
 
-    geometryRef.current = { length, points, stopLengths };
+    geometryRef.current = { length, points, stopLengths, samples: sampled };
     setNodes(points);
     updatePlaneFromScroll();
   }, [activeStops.length, updatePlaneFromScroll]);
@@ -501,7 +484,7 @@ export default function FlightRoute({
             <div className="flight-header-actions">
               <span className="journey-progress-pill tabular">
                 <Compass size={15} aria-hidden="true" />
-                {progressPct}% complete
+                <span ref={progressPillRef}>0% complete</span>
               </span>
               <button className="btn btn-outline btn-sm" type="button" onClick={toggleAutoFly}>
                 {autoFlying ? <Pause size={15} /> : <Play size={15} />}
@@ -693,12 +676,17 @@ export default function FlightRoute({
                     </div>
 
                     <div className="journey-media-col">
-                      <StopPhoto
+                      <SmartPlaceImage
                         src={stop.image}
                         alt={stop.imageAlt}
+                        fallbackQuery={stop.name}
+                        cityHint={isCustomMode ? customJourney.mainPlace.name : ""}
+                        width="1280"
+                        height="960"
                         badge={stop.badge}
                         attribution={stop.attribution}
                         attributionUrl={stop.attributionUrl}
+                        showCredit
                       />
                     </div>
                   </li>
@@ -744,7 +732,7 @@ export default function FlightRoute({
           </span>
           <span>{currentStop.shortName}</span>
           <span className="flight-hud-sep" aria-hidden="true" />
-          <span className="flight-hud-alt tabular">{progressPct}%</span>
+          <span className="flight-hud-alt tabular" ref={hudPctRef}>0%</span>
         </div>
         <div className="flight-hud-controls">
           <button
@@ -775,4 +763,6 @@ export default function FlightRoute({
       </aside>
     </>
   );
-}
+});
+
+export default FlightRoute;

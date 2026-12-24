@@ -25,7 +25,7 @@ export default function Footer() {
             <h4>Discover</h4>
             <ul className="footer-links">
               <li><Link to="/destinations">All Destinations</Link></li>
-              <li><Link to="/map">Explore World Map</Link></li>
+              <li><Link to="/map">Explore Map &amp; 3D Globe</Link></li>
               <li><Link to="/heritage">Heritage &amp; Culture</Link></li>
               <li><Link to="/favourites">Saved Places</Link></li>
               <li><a href="#follow-the-journey">Follow the Journey</a></li>

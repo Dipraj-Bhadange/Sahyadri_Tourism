@@ -40,9 +40,9 @@ export const DESTINATIONS = [
     elevation: "548 m",
     distanceLabel: "Origin · 0 km",
     duration: "Half to 1 day",
-    image: "assets/sangamner-valley.jpg",
+    image: "assets/sangamner-valley.webp",
     imageAlt: "Golden hour light over the Pravara river valley, stone ghats, and Sahyadri hills near Sangamner",
-    gallery: ["assets/sangamner-valley.jpg", "assets/amruteshwar.jpg", "assets/ratanwadi-temple.jpg"],
+    gallery: ["assets/sangamner-valley.webp", "assets/amruteshwar.webp", "assets/ratanwadi-temple.webp"],
     brief: "Explore regional heritage, stone river ghats, and local identity where three rivers meet at the Sahyadri gateway.",
     overview:
       "Sangamner anchors the Sahyadri discovery trail. Set where the Pravara, Mhalungi, and Adhala rivers converge, the town bridges agrarian Deccan plains and the western mountain wall. Early mornings show old wada rooftops, riverside ghats, and lively jaggery and spice markets.",
@@ -80,9 +80,9 @@ export const DESTINATIONS = [
     elevation: "750 m",
     distanceLabel: "Approx. 75 km west",
     duration: "1 to 2 days",
-    image: "assets/amruteshwar.jpg",
+    image: "assets/amruteshwar.webp",
     imageAlt: "Calm waters of Arthur Lake and historic Wilson Dam wall framed by green Sahyadri slopes at Bhandardara",
-    gallery: ["assets/amruteshwar.jpg", "assets/sangamner-valley.jpg", "assets/ratanwadi-temple.jpg"],
+    gallery: ["assets/amruteshwar.webp", "assets/sangamner-valley.webp", "assets/ratanwadi-temple.webp"],
     brief: "Discover mirror-calm lakes, basalt slopes, and roaring seasonal waterfalls in the high Sahyadri region.",
     overview:
       "Bhandardara unfolds around Arthur Lake, impounded by the historic stone masonry of Wilson Dam in 1910. Surrounded by the highest ridge lines of Maharashtra including Mount Kalsubai, the valley shifts dramatically from emerald monsoon cascades to crisp star-lit winter nights.",
@@ -120,9 +120,9 @@ export const DESTINATIONS = [
     elevation: "790 m",
     distanceLabel: "Approx. 92 km west",
     duration: "Half day",
-    image: "assets/ratanwadi-temple.jpg",
+    image: "assets/ratanwadi-temple.webp",
     imageAlt: "Ancient dark-basalt Amruteshwar Temple at Ratanwadi surrounded by Sahyadri slopes",
-    gallery: ["assets/ratanwadi-temple.jpg", "assets/amruteshwar.jpg", "assets/harishchandragad.jpg"],
+    gallery: ["assets/ratanwadi-temple.webp", "assets/amruteshwar.webp", "assets/harishchandragad.webp"],
     brief: "Explore the tranquil 9th-century Amruteshwar Temple resting beside Sahyadri hills and the Pravara headwaters.",
     overview:
       "Tucked on the far edge of Arthur Lake, Ratanwadi is home to the finely proportioned Amruteshwar Shiva Temple. Built in dark carved basalt with dry-masonry joinery, the shrine anchors a quiet village surrounded by Ratangad's dramatic cliffs.",
@@ -159,9 +159,9 @@ export const DESTINATIONS = [
     elevation: "1,424 m",
     distanceLabel: "Approx. 112 km southwest",
     duration: "1 to 2 days",
-    image: "assets/harishchandragad.jpg",
+    image: "assets/harishchandragad.webp",
     imageAlt: "Harishchandreshwar temple and steep Sahyadri cliff edges overlooking Kokan Kada",
-    gallery: ["assets/harishchandragad.jpg", "assets/ratanwadi-temple.jpg", "assets/sangamner-valley.jpg"],
+    gallery: ["assets/harishchandragad.webp", "assets/ratanwadi-temple.webp", "assets/sangamner-valley.webp"],
     brief: "Discover soaring mountain heritage, ancient cave shrines, and the sweeping volcanic rim of Kokan Kada.",
     overview:
       "Harishchandragad rises above dense Western Ghats forest as a broad plateau fort famous for Kokan Kada — a vast concave cliff plunging toward the Konkan plains. Stone temples, rock-cut tanks, and ancient cave sanctuaries reward steady hikers.",
@@ -199,9 +199,9 @@ export const DESTINATIONS = [
     elevation: "649 m",
     distanceLabel: "Approx. 105 km southeast",
     duration: "1 day",
-    image: "assets/ahilyanagar-fort.jpg",
+    image: "assets/ahilyanagar-fort.webp",
     imageAlt: "Massive circular stone gate and historic bastions of Ahmednagar Fort in Ahilyanagar",
-    gallery: ["assets/ahilyanagar-fort.jpg", "assets/sangamner-valley.jpg", "assets/bibi-ka-maqbara.jpg"],
+    gallery: ["assets/ahilyanagar-fort.webp", "assets/sangamner-valley.webp", "assets/bibi-ka-maqbara.webp"],
     brief: "Explore Deccan Sultanate fortifications, Chand Bibi's legacy, and centuries of regional history.",
     overview:
       "The historic district headquarters preserves a deep architectural legacy from the Nizam Shahi Sultanate through the Maratha and colonial eras. Massive basalt walls, quiet hilltop tombs, and archival museums tell layered stories of the Deccan plateau.",
@@ -239,9 +239,9 @@ export const DESTINATIONS = [
     elevation: "568 m",
     distanceLabel: "Approx. 160 km northeast",
     duration: "1 to 2 days",
-    image: "assets/bibi-ka-maqbara.jpg",
+    image: "assets/bibi-ka-maqbara.webp",
     imageAlt: "White marble domes, minarets, and reflection gardens of Bibi Ka Maqbara in Chhatrapati Sambhajinagar",
-    gallery: ["assets/bibi-ka-maqbara.jpg", "assets/ellora-kailasa.jpg", "assets/ahilyanagar-fort.jpg"],
+    gallery: ["assets/bibi-ka-maqbara.webp", "assets/ellora-kailasa.webp", "assets/ahilyanagar-fort.webp"],
     brief: "Discover Deccan-Mughal marble gardens, medieval city gates, and living weaving traditions.",
     overview:
       "Chhatrapati Sambhajinagar blends monumental architecture with living textile craft. Its Charbagh gardens, towering Panchakki water-mill, and graceful Bibi Ka Maqbara make it the cultural launchpad for Ellora and Ajanta.",
@@ -279,9 +279,9 @@ export const DESTINATIONS = [
     elevation: "710 m",
     distanceLabel: "Approx. 168 km northeast",
     duration: "1 full day",
-    image: "assets/ellora-kailasa.jpg",
+    image: "assets/ellora-kailasa.webp",
     imageAlt: "Monumental carved basalt Kailasa Temple at Ellora Caves in warm late-afternoon light",
-    gallery: ["assets/ellora-kailasa.jpg", "assets/bibi-ka-maqbara.jpg", "assets/ratanwadi-temple.jpg"],
+    gallery: ["assets/ellora-kailasa.webp", "assets/bibi-ka-maqbara.webp", "assets/ratanwadi-temple.webp"],
     brief: "Step inside extraordinary monolithic rock-cut temples carved top-down from a single volcanic basalt cliff.",
     overview:
       "Ellora gathers 34 monumental Buddhist, Hindu, and Jain rock-cut sanctuaries carved side by side along the Charanandri hills. At its centre rises Cave 16 — the Kailasa Temple — sculpted entirely out of solid living rock.",
@@ -318,9 +318,9 @@ export const DESTINATIONS = [
     elevation: "820 m",
     distanceLabel: "Approx. 285 km southwest",
     duration: "1 full day",
-    image: "assets/raigad-fort.jpg",
+    image: "assets/raigad-fort.webp",
     imageAlt: "Fortified stone ramparts, sweeping mountain drop, and plateau ruins of Raigad Fort in the Sahyadris",
-    gallery: ["assets/raigad-fort.jpg", "assets/harishchandragad.jpg", "assets/sangamner-valley.jpg"],
+    gallery: ["assets/raigad-fort.webp", "assets/harishchandragad.webp", "assets/sangamner-valley.webp"],
     brief: "Ascend the crowning capital of the Maratha Empire overlooking deep forested valleys of the Konkan.",
     overview:
       "Rising cleanly on an isolated wedge of the Sahyadris, Raigad Fort served as the seat of Chhatrapati Shivaji Maharaj's coronation in 1674. Its stone bazaar street, royal court ruins, and dramatic Takmak Tok cliff evoke enduring historical presence.",
@@ -358,9 +358,9 @@ export const DESTINATIONS = [
     elevation: "340 m",
     distanceLabel: "Broader India extension",
     duration: "1 to 2 days",
-    image: "assets/mukundgarh-haveli.jpg",
+    image: "assets/mukundgarh-haveli.webp",
     imageAlt: "Warm diya-lit twilight courtyard of a restored 1860s Shekhawati heritage haveli with frescoes and lotus pool",
-    gallery: ["assets/mukundgarh-haveli.jpg", "assets/humayuns-tomb-hero.jpg", "assets/qutub-minar.jpg"],
+    gallery: ["assets/mukundgarh-haveli.webp", "assets/humayuns-tomb-hero.webp", "assets/qutub-minar.webp"],
     brief: "Experience candlelit painted merchant courtyards preserved along Rajasthan's historic Shekhawati trail.",
     overview:
       "Part of our broader India heritage discovery, Mukundgarh's restored 1860s havelis hold intricate mineral-pigment frescoes, carved jharokha balconies, and intimate courtyard evenings illuminated by brass oil lamps.",
@@ -396,9 +396,9 @@ export const DESTINATIONS = [
     elevation: "216 m",
     distanceLabel: "Broader India extension",
     duration: "1 to 2 days",
-    image: "assets/humayuns-tomb-hero.jpg",
+    image: "assets/humayuns-tomb-hero.webp",
     imageAlt: "Symmetrical red sandstone dome and marble arches of Humayun's Tomb framed by palm tree and clear blue sky",
-    gallery: ["assets/humayuns-tomb-hero.jpg", "assets/qutub-minar.jpg", "assets/mukundgarh-haveli.jpg"],
+    gallery: ["assets/humayuns-tomb-hero.webp", "assets/qutub-minar.webp", "assets/mukundgarh-haveli.webp"],
     brief: "Broader Indian architectural finale uniting red-sandstone Charbagh gardens with the fluted Qutub Minar.",
     overview:
       "Linking Maharashtra's rock-cut and fort heritage with North India's sandstone traditions, New Delhi showcases the soaring 12th-century flutes of Qutub Minar and the serene garden-tomb symmetry of Humayun's Tomb.",
@@ -476,7 +476,7 @@ export const HERITAGE_STORIES = [
     label: "Architecture",
     title: "Dry-Masonry Basalt: The Hemadpanti Craft",
     body: "Across Akole and Ahilyanagar, temples like Ratanwadi's Amruteshwar rely on interlocking dressed basalt blocks rather than mortar. Precision gravity joints allowed roofs and spires to endure centuries of heavy Western Ghats monsoons.",
-    image: "assets/ratanwadi-temple.jpg",
+    image: "assets/ratanwadi-temple.webp",
     alt: "Carved black basalt pillars and spire of Amruteshwar Temple at Ratanwadi"
   },
   {
@@ -484,7 +484,7 @@ export const HERITAGE_STORIES = [
     label: "Living Towns",
     title: "Timber Courtyards & Stone River Ghats",
     body: "Traditional Maratha-era wadas around Sangamner turned inward around shaded courtyards built for ventilation, rainwater harvest, and shared family life — echoing the calm geometry of stone ghats along the Pravara river.",
-    image: "assets/sangamner-valley.jpg",
+    image: "assets/sangamner-valley.webp",
     alt: "River ghat steps and aged ochre rooftops in the Pravara valley"
   },
   {
@@ -492,7 +492,7 @@ export const HERITAGE_STORIES = [
     label: "Sculpture",
     title: "Carving Downward Into Living Cliff",
     body: "At Ellora's Cave 16, rashtrakuta stonecutters did not assemble a building upward — they liberated an entire sanctuary by excavating downward from a single hillside, turning volcanic basalt into colonnades, elephants, and soaring spires.",
-    image: "assets/ellora-kailasa.jpg",
+    image: "assets/ellora-kailasa.webp",
     alt: "Excavated rock-cut courtyard of Kailasa Temple at Ellora Caves"
   },
   {
@@ -500,7 +500,7 @@ export const HERITAGE_STORIES = [
     label: "Culture & Cuisine",
     title: "Festivals, Textiles & Pravara Table Traditions",
     body: "From Gudi Padwa and Ganeshotsav processions to Diwali lamps across old lanes, cultural rhythms remain woven into local craft — handloom Himroo and Paithani silk in Marathwada, and earthy meals of jowar bhakri, pithla, misal pav, and sugarcane jaggery in Sangamner.",
-    image: "assets/bibi-ka-maqbara.jpg",
+    image: "assets/bibi-ka-maqbara.webp",
     alt: "Bibi Ka Maqbara reflection pool and marble domes in Marathwada"
   }
 ];

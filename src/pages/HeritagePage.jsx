@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Link } from "react-router-dom";
 import { ArrowRight, ExternalLink, Globe, RotateCcw } from "lucide-react";
 import { HERITAGE_STORIES } from "../data/heritageData.js";
+import SmartPlaceImage from "../components/SmartPlaceImage.jsx";
 
 export default function HeritagePage({ customJourney, onClearCustomJourney }) {
   const hasCustom = Boolean(customJourney && customJourney.heritageStories?.length);
@@ -55,14 +56,15 @@ export default function HeritagePage({ customJourney, onClearCustomJourney }) {
           {stories.map((story, idx) => (
             <article className={`heritage-story-band${idx % 2 === 1 ? " is-reversed" : ""}`} key={story.id}>
               <div className="heritage-story-media">
-                {story.image ? (
-                  <img src={story.image} alt={story.alt || story.title} width="1280" height="840" loading="lazy" decoding="async" />
-                ) : (
-                  <div className="journey-media-fallback">
-                    <Globe size={36} aria-hidden="true" />
-                    <span>{story.title}</span>
-                  </div>
-                )}
+                <SmartPlaceImage
+                  src={story.image || ""}
+                  alt={story.alt || story.title}
+                  fallbackQuery={story.title}
+                  cityHint={isWorld ? placeName : ""}
+                  width="1280"
+                  height="840"
+                  fallbackIcon={Globe}
+                />
               </div>
               <div className="heritage-story-copy">
                 <span className="meta-loc-sm">{story.label}</span>

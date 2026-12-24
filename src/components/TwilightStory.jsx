@@ -6,7 +6,7 @@ export default function TwilightStory() {
     <section className="twilight-feature" id="twilight-story" aria-labelledby="twilight-heading">
       <img
         className="twilight-feature-bg"
-        src="assets/mukundgarh-haveli.jpg"
+        src="assets/mukundgarh-haveli.webp"
         alt="Candlelit twilight courtyard of a restored 1860s Shekhawati haveli with frescoed walls and rose-petal lotus pool"
         width="1440"
         height="810"

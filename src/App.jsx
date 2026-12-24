@@ -1,11 +1,12 @@
 import { lazy, Suspense, useCallback, useEffect, useState } from "react";
-import { HashRouter, Route, Routes, useLocation } from "react-router-dom";
+import { HashRouter, Navigate, Route, Routes, useLocation } from "react-router-dom";
 import Navbar from "./components/Navbar.jsx";
 import Footer from "./components/Footer.jsx";
 import BackToTop from "./components/BackToTop.jsx";
 import HomePage from "./pages/HomePage.jsx";
+import { useTripState } from "./hooks/useTripState.js";
 
-// Lazy-load secondary routes & heavy Google Maps SDK so the homepage renders fast
+// Lazy-load secondary routes & heavy 3D Globe / Google Maps SDKs
 const DestinationsPage = lazy(() => import("./pages/DestinationsPage.jsx"));
 const DestinationDetailPage = lazy(() => import("./pages/DestinationDetailPage.jsx"));
 const HeritagePage = lazy(() => import("./pages/HeritagePage.jsx"));
@@ -14,29 +15,6 @@ const FavouritesPage = lazy(() => import("./pages/FavouritesPage.jsx"));
 const VisitorInfoPage = lazy(() => import("./pages/VisitorInfoPage.jsx"));
 const MapExplorerPage = lazy(() => import("./pages/MapExplorerPage.jsx"));
 const SearchOverlay = lazy(() => import("./components/SearchOverlay.jsx"));
-
-const FAV_KEY = "sahyadri_favourites_v1";
-const ITIN_KEY = "sahyadri_itinerary_v1";
-const SAVED_KEY = "sahyadri_saved_itineraries_v1";
-const CUSTOM_KEY = "sahyadri_custom_map_items_v1";
-const JOURNEY_KEY = "sahyadri_custom_journey_v1";
-
-const DEFAULT_ITINERARY = {
-  title: "Sangamner to Ellora Heritage Loop",
-  selectedIds: ["sangamner", "bhandardara", "ratanwadi", "harishchandragad", "ellora"],
-  startDate: "",
-  days: 4,
-  notes: ""
-};
-
-function readJson(key, fallback) {
-  try {
-    const raw = localStorage.getItem(key);
-    return raw ? JSON.parse(raw) : fallback;
-  } catch {
-    return fallback;
-  }
-}
 
 function ScrollToTop() {
   const { pathname, hash } = useLocation();
@@ -65,71 +43,12 @@ function RouteFallback() {
 }
 
 function AppShell() {
-  const [favourites, setFavourites] = useState(() => readJson(FAV_KEY, ["sangamner", "ellora"]));
-  const [itinerary, setItinerary] = useState(() => readJson(ITIN_KEY, DEFAULT_ITINERARY));
-  const [savedItineraries, setSavedItineraries] = useState(() => readJson(SAVED_KEY, []));
-  const [customPlanItems, setCustomPlanItems] = useState(() => readJson(CUSTOM_KEY, []));
-  const [customJourney, setCustomJourney] = useState(() => readJson(JOURNEY_KEY, null));
+  const trip = useTripState();
   const [searchOpen, setSearchOpen] = useState(false);
 
-  useEffect(() => {
-    try {
-      localStorage.setItem(FAV_KEY, JSON.stringify(favourites));
-    } catch { /* ignore */ }
-  }, [favourites]);
+  const openSearch = useCallback(() => setSearchOpen(true), []);
+  const closeSearch = useCallback(() => setSearchOpen(false), []);
 
-  useEffect(() => {
-    try {
-      localStorage.setItem(ITIN_KEY, JSON.stringify(itinerary));
-    } catch { /* ignore */ }
-  }, [itinerary]);
-
-  useEffect(() => {
-    try {
-      localStorage.setItem(SAVED_KEY, JSON.stringify(savedItineraries));
-    } catch { /* ignore */ }
-  }, [savedItineraries]);
-
-  useEffect(() => {
-    try {
-      localStorage.setItem(CUSTOM_KEY, JSON.stringify(customPlanItems));
-    } catch { /* ignore */ }
-  }, [customPlanItems]);
-
-  useEffect(() => {
-    try {
-      if (customJourney) {
-        // Persist non-expiring metadata & Wikipedia heritage stories (never cache Google photo URIs)
-        const stripGooglePhotos = (arr = []) =>
-          arr.map((item) => {
-            if (item?.photoUrl && !item.photoUrl.includes("wikimedia.org") && !item.photoUrl.includes("wikipedia.org")) {
-              const { photoUrl, ...rest } = item;
-              return rest;
-            }
-            return item;
-          });
-        const mainMeta = { ...(customJourney.mainPlace || {}) };
-        if (mainMeta.photoUrl && !mainMeta.photoUrl.includes("wikimedia.org") && !mainMeta.photoUrl.includes("wikipedia.org")) {
-          delete mainMeta.photoUrl;
-        }
-        localStorage.setItem(
-          JOURNEY_KEY,
-          JSON.stringify({
-            mainPlace: mainMeta,
-            stops: stripGooglePhotos(customJourney.stops),
-            food: stripGooglePhotos(customJourney.food),
-            stays: stripGooglePhotos(customJourney.stays),
-            heritageStories: customJourney.heritageStories || [],
-            updatedAt: customJourney.updatedAt
-          })
-        );
-      } else {
-        localStorage.removeItem(JOURNEY_KEY);
-      }
-    } catch { /* ignore */ }
-  }, [customJourney]);
-
-  // Ctrl+K / Cmd+K opens global search cleanly
   useEffect(() => {
     const onKeyDown = (e) => {
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
@@ -141,72 +60,6 @@ function AppShell() {
     return () => window.removeEventListener("keydown", onKeyDown);
   }, []);
 
-  const toggleFav = useCallback((id) => {
-    setFavourites((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
-  }, []);
-
-  const toggleStop = useCallback((id) => {
-    setItinerary((prev) => ({
-      ...prev,
-      selectedIds: prev.selectedIds.includes(id)
-        ? prev.selectedIds.filter((x) => x !== id)
-        : [...prev.selectedIds, id]
-    }));
-  }, []);
-
-  const moveStop = useCallback((index, delta) => {
-    setItinerary((prev) => {
-      const target = index + delta;
-      if (target < 0 || target >= prev.selectedIds.length) return prev;
-      const next = [...prev.selectedIds];
-      [next[index], next[target]] = [next[target], next[index]];
-      return { ...prev, selectedIds: next };
-    });
-  }, []);
-
-  const saveNamedItinerary = useCallback((title) => {
-    setItinerary((current) => {
-      const entry = {
-        ...current,
-        title,
-        savedId: `${Date.now()}`,
-        savedAt: new Date().toLocaleDateString("en-IN")
-      };
-      setSavedItineraries((prev) => [entry, ...prev]);
-      return current;
-    });
-  }, []);
-
-  const deleteSavedItinerary = useCallback((savedId) => {
-    setSavedItineraries((prev) => prev.filter((item) => item.savedId !== savedId));
-  }, []);
-
-  const toggleCustomPlace = useCallback((place) => {
-    setCustomPlanItems((prev) => {
-      const exists = prev.some((item) => item.id === place.id);
-      if (exists) return prev.filter((item) => item.id !== place.id);
-      return [
-        ...prev,
-        {
-          id: place.id,
-          type: place.type,
-          name: place.name,
-          address: place.address,
-          regionLabel: place.regionLabel,
-          googleMapsURI: place.googleMapsURI
-        }
-      ];
-    });
-  }, []);
-
-  const removeCustomPlace = useCallback((id) => {
-    setCustomPlanItems((prev) => prev.filter((x) => x.id !== id));
-  }, []);
-
-  const clearCustomJourney = useCallback(() => setCustomJourney(null), []);
-  const openSearch = useCallback(() => setSearchOpen(true), []);
-  const closeSearch = useCallback(() => setSearchOpen(false), []);
-
   return (
     <>
       <ScrollToTop />
@@ -214,8 +67,8 @@ function AppShell() {
         Skip to main content
       </a>
       <Navbar
-        favCount={favourites.length}
-        activePlaceName={customJourney?.mainPlace?.name || ""}
+        favCount={trip.favourites.length}
+        activePlaceName={trip.customJourney?.mainPlace?.name || ""}
         onOpenSearch={openSearch}
       />
       <main id="main">
@@ -225,14 +78,14 @@ function AppShell() {
               path="/"
               element={
                 <HomePage
-                  selectedIds={itinerary.selectedIds}
-                  favourites={favourites}
-                  customJourney={customJourney}
-                  customPlanItems={customPlanItems}
-                  onToggleStop={toggleStop}
-                  onToggleFav={toggleFav}
-                  onToggleCustomPlace={toggleCustomPlace}
-                  onClearCustomJourney={clearCustomJourney}
+                  selectedIds={trip.itinerary.selectedIds}
+                  favourites={trip.favourites}
+                  customJourney={trip.customJourney}
+                  customPlanItems={trip.customPlanItems}
+                  onToggleStop={trip.toggleStop}
+                  onToggleFav={trip.toggleFav}
+                  onToggleCustomPlace={trip.toggleCustomPlace}
+                  onClearCustomJourney={trip.clearCustomJourney}
                 />
               }
             />
@@ -240,14 +93,14 @@ function AppShell() {
               path="/destinations"
               element={
                 <DestinationsPage
-                  favourites={favourites}
-                  selectedIds={itinerary.selectedIds}
-                  customJourney={customJourney}
-                  customPlanItems={customPlanItems}
-                  onToggleFav={toggleFav}
-                  onToggleStop={toggleStop}
-                  onToggleCustomPlace={toggleCustomPlace}
-                  onClearCustomJourney={clearCustomJourney}
+                  favourites={trip.favourites}
+                  selectedIds={trip.itinerary.selectedIds}
+                  customJourney={trip.customJourney}
+                  customPlanItems={trip.customPlanItems}
+                  onToggleFav={trip.toggleFav}
+                  onToggleStop={trip.toggleStop}
+                  onToggleCustomPlace={trip.toggleCustomPlace}
+                  onClearCustomJourney={trip.clearCustomJourney}
                 />
               }
             />
@@ -255,10 +108,10 @@ function AppShell() {
               path="/destinations/:id"
               element={
                 <DestinationDetailPage
-                  favourites={favourites}
-                  selectedIds={itinerary.selectedIds}
-                  onToggleFav={toggleFav}
-                  onToggleStop={toggleStop}
+                  favourites={trip.favourites}
+                  selectedIds={trip.itinerary.selectedIds}
+                  onToggleFav={trip.toggleFav}
+                  onToggleStop={trip.toggleStop}
                 />
               }
             />
@@ -266,19 +119,26 @@ function AppShell() {
               path="/heritage"
               element={
                 <HeritagePage
-                  customJourney={customJourney}
-                  onClearCustomJourney={clearCustomJourney}
+                  customJourney={trip.customJourney}
+                  onClearCustomJourney={trip.clearCustomJourney}
                 />
               }
             />
+            <Route path="/globe" element={<Navigate to="/map" replace />} />
             <Route
               path="/map"
               element={
                 <MapExplorerPage
-                  customPlanItems={customPlanItems}
-                  onToggleCustomPlace={toggleCustomPlace}
-                  onSetCustomJourney={setCustomJourney}
-                  onResetToMaharashtra={clearCustomJourney}
+                  customPlanItems={trip.customPlanItems}
+                  origin={trip.origin}
+                  selectedHub={trip.selectedHub}
+                  routeStops={trip.routeStops}
+                  onSelectHub={trip.setSelectedHub}
+                  onSetOrigin={trip.setOrigin}
+                  onToggleRouteStop={trip.toggleRouteStop}
+                  onToggleCustomPlace={trip.toggleCustomPlace}
+                  onSetCustomJourney={trip.setCustomJourney}
+                  onResetToMaharashtra={trip.clearCustomJourney}
                 />
               }
             />
@@ -286,26 +146,25 @@ function AppShell() {
               path="/planner"
               element={
                 <PlannerPage
-                  itinerary={itinerary}
-                  savedItineraries={savedItineraries}
-                  customJourney={customJourney}
-                  customPlanItems={customPlanItems}
-                  onToggleCustomPlace={toggleCustomPlace}
-                  onRemoveCustomPlace={removeCustomPlace}
-                  onSetItinerary={(patch) => setItinerary((prev) => ({ ...prev, ...patch }))}
-                  onToggleStop={toggleStop}
-                  onMoveStop={moveStop}
-                  onSaveNamedItinerary={saveNamedItinerary}
-                  onLoadItinerary={(saved) =>
-                    setItinerary({
-                      title: saved.title,
-                      selectedIds: [...saved.selectedIds],
-                      startDate: saved.startDate || "",
-                      days: saved.days || 3,
-                      notes: saved.notes || ""
-                    })
-                  }
-                  onDeleteSaved={deleteSavedItinerary}
+                  itinerary={trip.itinerary}
+                  savedItineraries={trip.savedItineraries}
+                  customJourney={trip.customJourney}
+                  customPlanItems={trip.customPlanItems}
+                  origin={trip.origin}
+                  routeStops={trip.routeStops}
+                  selectedHub={trip.selectedHub}
+                  tripPrefs={trip.tripPrefs}
+                  onUpdateTripPrefs={trip.updateTripPrefs}
+                  onSetOrigin={trip.setOrigin}
+                  onToggleRouteStop={trip.toggleRouteStop}
+                  onToggleCustomPlace={trip.toggleCustomPlace}
+                  onRemoveCustomPlace={trip.removeCustomPlace}
+                  onSetItinerary={trip.updateItinerary}
+                  onToggleStop={trip.toggleStop}
+                  onMoveStop={trip.moveStop}
+                  onSaveNamedItinerary={trip.saveNamedItinerary}
+                  onLoadItinerary={trip.loadItinerary}
+                  onDeleteSaved={trip.deleteSavedItinerary}
                 />
               }
             />
@@ -313,14 +172,27 @@ function AppShell() {
               path="/favourites"
               element={
                 <FavouritesPage
-                  favourites={favourites}
-                  selectedIds={itinerary.selectedIds}
-                  onToggleFav={toggleFav}
-                  onToggleStop={toggleStop}
+                  favourites={trip.favourites}
+                  selectedIds={trip.itinerary.selectedIds}
+                  onToggleFav={trip.toggleFav}
+                  onToggleStop={trip.toggleStop}
                 />
               }
             />
-            <Route path="/visitor-info" element={<VisitorInfoPage />} />
+            <Route
+              path="/visitor-info"
+              element={
+                <VisitorInfoPage
+                  itinerary={trip.itinerary}
+                  customJourney={trip.customJourney}
+                  customPlanItems={trip.customPlanItems}
+                  origin={trip.origin}
+                  routeStops={trip.routeStops}
+                  selectedHub={trip.selectedHub}
+                  tripPrefs={trip.tripPrefs}
+                />
+              }
+            />
           </Routes>
         </Suspense>
       </main>

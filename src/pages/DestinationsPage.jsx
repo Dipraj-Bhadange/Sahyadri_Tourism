@@ -16,6 +16,7 @@ import {
   Utensils
 } from "lucide-react";
 import { CATEGORIES, DESTINATIONS, REGIONS } from "../data/heritageData.js";
+import SmartPlaceImage from "../components/SmartPlaceImage.jsx";
 
 const LIVE_TABS = [
   { id: "all", label: "All Nearby" },
@@ -232,7 +233,17 @@ export default function DestinationsPage({
             </p>
             {filteredLive.length === 0 ? (
               <div className="empty-state">
-                <p>No live places matched "{query}".</p>
+                <p>
+                  {query
+                    ? `No live places matched "${query}".`
+                    : `No ${liveType === "food" ? "food spots" : liveType === "stay" ? "stays" : "places"} loaded yet for ${placeName}. Open Explore Map to query Google Places directly.`}
+                </p>
+                {!query && (
+                  <Link className="btn btn-primary btn-sm" to="/map" style={{ marginTop: 12 }}>
+                    <Globe size={14} />
+                    Open Explore Map
+                  </Link>
+                )}
               </div>
             ) : (
               <div className={viewMode === "grid" ? "dest-grid" : "dest-list"}>
@@ -243,15 +254,17 @@ export default function DestinationsPage({
                   return (
                     <article className={`dest-card${viewMode === "list" ? " is-list" : ""}`} key={item.id}>
                       <a className="dest-card-media" href={item.googleMapsURI} target="_blank" rel="noopener noreferrer">
-                        {item.photoUrl ? (
-                          <img src={item.photoUrl} alt={item.name} width="960" height="720" loading="lazy" decoding="async" />
-                        ) : (
-                          <div className="journey-media-fallback" style={{ minHeight: 200 }}>
-                            <Icon size={28} aria-hidden="true" />
-                            <span>{item.name}</span>
-                          </div>
-                        )}
-                        <span className="stop-order-badge">{typeLabel}</span>
+                        <SmartPlaceImage
+                          src={item.photoUrl || ""}
+                          alt={item.name}
+                          fallbackQuery={item.name}
+                          cityHint={placeName}
+                          width="960"
+                          height="720"
+                          badge={typeLabel}
+                          fallbackStyle={{ minHeight: 200 }}
+                          fallbackIcon={Icon}
+                        />
                       </a>
                       <div className="dest-card-body">
                         <div className="dest-card-meta">
@@ -260,7 +273,11 @@ export default function DestinationsPage({
                             {placeName.split(",")[0]}
                           </span>
                           <span className="tabular">
-                            {item.rating !== null ? `★ ${item.rating.toFixed(1)}` : "Google Maps"}
+                            {item.rating !== null
+                              ? `★ ${item.rating.toFixed(1)}`
+                              : item.source === "wikipedia"
+                                ? "Wikipedia"
+                                : "Google Maps"}
                           </span>
                         </div>
                         <h2>

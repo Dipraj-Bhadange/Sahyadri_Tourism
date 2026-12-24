@@ -122,7 +122,7 @@ export default function Navbar({ favCount, activePlaceName = "", onOpenSearch })
           <nav className="mobile-nav-links" aria-label="Mobile menu">
             <Link to="/">Home</Link>
             <Link to="/destinations">Destinations</Link>
-            <Link to="/map">Explore Map</Link>
+            <Link to="/map">Explore Map &amp; 3D Globe</Link>
             <Link to="/heritage">Heritage &amp; Culture</Link>
             <Link to="/planner">Travel Planner</Link>
             <Link to="/favourites">Saved Destinations ({favCount})</Link>

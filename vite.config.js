@@ -13,7 +13,8 @@ export default defineConfig({
         manualChunks: {
           "vendor-react": ["react", "react-dom", "react-router-dom"],
           "vendor-icons": ["lucide-react"],
-          "vendor-maps": ["@vis.gl/react-google-maps"]
+          "vendor-maps": ["@vis.gl/react-google-maps"],
+          "vendor-globe": ["globe.gl", "three", "topojson-client"]
         }
       }
     }

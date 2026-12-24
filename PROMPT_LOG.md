@@ -6,7 +6,7 @@
 
 ## AI Tools Disclosed
 - **Google Gemini / Antigravity Assistant:** Layout architecture, React component refactoring, scroll-linked Bezier paper-plane animation, copy drafting, and browser verification.
-- **Image Generation & Open Wikimedia Assets:** Cohesive editorial photographs stored locally inside `public/assets/` (`sangamner-valley.jpg`, `ellora-kailasa.jpg`, `mukundgarh-haveli.jpg`, `qutub-minar.jpg`, `humayuns-tomb-hero.jpg` generated for this project; `amruteshwar.jpg`, `harishchandragad.jpg`, `ahilyanagar-fort.jpg`, `bibi-ka-maqbara.jpg`, `raigad-fort.jpg`, `ratanwadi-temple.jpg` sourced from Wikimedia Commons).
+- **Image Generation & Open Wikimedia Assets:** Cohesive editorial photographs stored locally inside `public/assets/` as compressed WebP files (`sangamner-valley.webp`, `ellora-kailasa.webp`, `mukundgarh-haveli.webp`, `qutub-minar.webp`, `humayuns-tomb-hero.webp` generated for this project; `amruteshwar.webp`, `harishchandragad.webp`, `ahilyanagar-fort.webp`, `bibi-ka-maqbara.webp`, `raigad-fort.webp`, `ratanwadi-temple.webp` sourced from Wikimedia Commons), plus live open Wikimedia/Wikipedia & Open-Meteo metadata for worldwide destinations.
 
 ## Prompt Sequence
 
@@ -368,3 +368,16 @@ The airplane must meaningfully connect the destinations and the storytelling exp
 The result should be memorable, immersive, smooth, responsive, and technically well implemented.
 
 This should be one of the most visually impressive sections of the entire SAHYADRI website.
+
+## Follow-Up Iterations & Verified Enhancements
+
+| Phase | Request Summary | Implementation & Verification |
+|---|---|---|
+| Global Maps & Tree Branches | Add worldwide Google Maps discovery with stops, food, stays, and tree-branch sub-places tied to the paper-plane route. | Built `@vis.gl/react-google-maps` + Places API (New) workspace in `MapExplorerPage.jsx` with dynamic `FlightRoute.jsx` sub-place, food, and stay branches synced to `PlannerPage.jsx`. |
+| Dynamic Worldwide Mode | Make Hero, Featured, Heritage, Destinations, and Planner adapt live for any country/city worldwide while keeping Maharashtra/India as the default landing experience. | Added `customJourney` state persisted in `localStorage` (defaulting to Maharashtra/India on first visit), live Wikipedia `pageimages` (`1280px`) & heritage chapters in `worldData.js`, and strict non-flag/non-map/non-logo filtering. |
+| GitHub Pages & Single `index.html` | Fix blank GitHub Pages deploy, keep `outDir: "dist"`, and maintain a single root `index.html`. | Configured `.github/workflows/deploy.yml` with `VITE_GOOGLE_MAPS_API_KEY` secret and `base: "./"`. Verified single root `index.html` on disk after production builds. |
+| Global Travel Intelligence | Add interactive 3D World Globe, `How to Reach` (7 modes), and multi-currency Budget Optimizer connected in real time. | Built lazy-loaded `GlobeView.jsx` (`globe.gl`, Three.js, `world-atlas`) inside unified `/map` ↔ `Google Map` switcher and synced origin/stops/preferences live to `PlannerPage.jsx` (`travelIntelligence.js`). |
+| Hero Clarity & Photo Accuracy | Improve Hero legibility across any country photo and fix inaccurate/mismatched city imagery. | Strengthened `.hero::before` scrim, fixed decimal sentence splitting (`"2.04 million"`), moved `Reset to Maharashtra` inside `.hero-summary-actions`, eliminated cross-city pin leaks, and filtered `BAD_PHOTO_RE` + strict title matching. |
+| Performance & WebP Pass | Reduce lag, bundle size, image payload, and scroll re-renders. | Converted all 11 local images to WebP (`2,053.1 KB -> 1,686.1 KB`, hero `-29.8%`), dynamically imported `countries-110m.json` (`GlobeView.js`: `114.11 kB -> 6.62 kB`), switched `FlightRoute.jsx` progress ticks to direct DOM refs, added `sessionStorage` cache + in-flight request deduplication, debounced `localStorage` writes, and added `content-visibility: auto`. |
+| 3D Globe Polygon Fix | Fix circular holes clipped in large landmasses after WebGL tuning. | Root cause: `polygonCapCurvatureResolution(12)` chord-sagging dipped below `polygonAltitude(0.002)`. Updated to `polygonCapCurvatureResolution(4)`, `polygonAltitude(0.008)`, subtle edge sides, and `antialias: true`. Verified solid `#e7e1d7` continents live. |
+| Final Polish Suite | Add country selection, graticules, reduced-motion, Wikipedia Geosearch fallback, Open-Meteo live weather & local time, Copy/Print PDF itinerary, and mobile pass. | Added 177-country polygon hover/click centroid selection + graticules + `prefers-reduced-motion` in `GlobeView.jsx`, `fetchNearbyLandmarksWiki` + `fetchLiveWeather` in `worldData.js`, `LiveWeatherChip.jsx`, clipboard summary + `@media print` sheet in `PlannerPage.jsx`/`styles.css`, and responsive `<= 768px`/`480px` refinements. |
