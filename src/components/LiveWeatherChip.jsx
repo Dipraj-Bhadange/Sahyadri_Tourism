@@ -1,10 +1,13 @@
 import { useEffect, useState } from "react";
 import { Clock, CloudSun } from "lucide-react";
-import { fetchLiveWeather } from "../utils/worldData.js";
+import { fetchLiveWeather } from "../services/weatherApi.js";
 
 /**
- * Compact real-time weather & local time chip powered by Open-Meteo (free, zero API key).
- * Renders nothing if offline or coordinates are unavailable — zero fake placeholder data.
+ * Compact real-time weather & local time chip (Open-Meteo, free, no API key).
+ * What it does: shows current °C, sky condition, and local time for any lat/lng,
+ *   or renders nothing when offline / coordinates are missing (no fake values).
+ * How to use: <LiveWeatherChip lat={19.56} lng={74.21} label="Sangamner" variant="dark" />
+ * How to change: adjust layout or classes (.weather-chip) in src/styles.css.
  */
 export default function LiveWeatherChip({ lat, lng, label = "", variant = "light" }) {
   const [weather, setWeather] = useState(null);

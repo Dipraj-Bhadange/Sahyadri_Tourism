@@ -1,3 +1,10 @@
+/**
+ * Saved Destinations page ("/favourites").
+ * What it does: lists Maharashtra destinations the user hearted (persisted in
+ *   localStorage) with quick links to remove or add them to the Travel Planner.
+ * How to change: edit the card layout below or change storage keys inside
+ *   src/utils/storage.js.
+ */
 import { Link } from "react-router-dom";
 import { Check, Heart, MapPin, Plus } from "lucide-react";
 import { DESTINATIONS } from "../data/heritageData.js";

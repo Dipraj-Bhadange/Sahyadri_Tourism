@@ -1,8 +1,16 @@
+/**
+ * Interactive 3D World Globe (powered by globe.gl + world-atlas TopoJSON).
+ * What it does: renders 177 selectable countries, animated travel arcs, hub
+ *   markers, hover labels, and a sidebar search (hubs + countries + live Open-Meteo).
+ * How to change: edit preset hubs (GLOBAL_HUBS) in src/utils/travelIntelligence.js,
+ *   or tune globe colors, altitude, and polygon styling inside the useEffect below.
+ */
 import { memo, useEffect, useMemo, useRef, useState } from "react";
 import Globe from "globe.gl";
 import { feature } from "topojson-client";
 import { Check, Globe as GlobeIcon, MapPin, Navigation, Plus, Search } from "lucide-react";
 import { GLOBAL_HUBS } from "../utils/travelIntelligence.js";
+import { searchGlobalPlaces } from "../services/geocodingApi.js";
 
 // Dynamically load and cache GeoJSON so the Globe sphere mounts instantly without blocking on ~108KB TopoJSON
 let cachedCountriesGeo = null;
@@ -67,6 +75,9 @@ const GlobeView = memo(function GlobeView({
   const globeRef = useRef(null);
   const hoveredCountryRef = useRef(null);
   const [searchQuery, setSearchQuery] = useState("");
+  const [countriesFeatures, setCountriesFeatures] = useState(() => cachedCountriesGeo || []);
+  const [geoMatches, setGeoMatches] = useState([]);
+  const [isGeoSearching, setIsGeoSearching] = useState(false);
 
   const hubMatches = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
@@ -78,6 +89,87 @@ const GlobeView = memo(function GlobeView({
         h.tag.toLowerCase().includes(q)
     );
   }, [searchQuery]);
+
+  // Match any of the 177 countries already loaded in world-atlas (zero network cost)
+  const countryMatches = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    if (!q || !countriesFeatures.length) return [];
+    const seen = new Set(hubMatches.map((h) => h.name.toLowerCase()));
+    const matches = [];
+    for (const feat of countriesFeatures) {
+      const name = feat?.properties?.name;
+      if (!name || !name.toLowerCase().includes(q) || seen.has(name.toLowerCase())) continue;
+      const centroid = getPolygonCentroid(feat);
+      matches.push({
+        id: `country_${name.toLowerCase().replace(/[^a-z0-9]+/g, "_")}`,
+        name,
+        shortName: name,
+        country: name,
+        currency: name.toLowerCase() === "india" ? "INR" : "USD",
+        lat: centroid.lat,
+        lng: centroid.lng,
+        spanLat: centroid.spanLat,
+        isCoastal: false,
+        costIndex: 1.0,
+        tag: `Country · ${Math.abs(centroid.lat).toFixed(1)}°${centroid.lat >= 0 ? "N" : "S"}, ${Math.abs(centroid.lng).toFixed(1)}°${centroid.lng >= 0 ? "E" : "W"}`
+      });
+      if (matches.length >= 6) break;
+    }
+    return matches;
+  }, [searchQuery, countriesFeatures, hubMatches]);
+
+  // Debounced live worldwide city/place lookup via Open-Meteo Geocoding (free, zero API key)
+  useEffect(() => {
+    const q = searchQuery.trim();
+    if (q.length < 2) {
+      setGeoMatches([]);
+      setIsGeoSearching(false);
+      return;
+    }
+    let cancelled = false;
+    const controller = new AbortController();
+    const timer = window.setTimeout(async () => {
+      setIsGeoSearching(true);
+      try {
+        const list = await searchGlobalPlaces(q, { count: 6, signal: controller.signal });
+        if (!cancelled) setGeoMatches(list);
+      } catch {
+        if (!cancelled) setGeoMatches([]);
+      } finally {
+        if (!cancelled) setIsGeoSearching(false);
+      }
+    }, 280);
+
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+      controller.abort();
+    };
+  }, [searchQuery]);
+
+  // Combined deduplicated list: Global Hubs → Atlas Countries → Live Geocoding results
+  const allMatches = useMemo(() => {
+    const q = searchQuery.trim();
+    if (!q) return hubMatches;
+    const seen = new Set();
+    const out = [];
+    for (const item of [...hubMatches, ...countryMatches, ...geoMatches]) {
+      const key = item.name.toLowerCase();
+      if (seen.has(key)) continue;
+      seen.add(key);
+      out.push(item);
+    }
+    return out;
+  }, [searchQuery, hubMatches, countryMatches, geoMatches]);
+
+  const selectAndFly = (item) => {
+    if (!item) return;
+    onSelectHub(item);
+    const reducedMotion =
+      typeof window !== "undefined" && window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches;
+    const altitude = item.spanLat > 25 ? 2.1 : item.id?.startsWith("country_") ? 1.8 : 1.7;
+    globeRef.current?.pointOfView({ lat: item.lat, lng: item.lng, altitude }, reducedMotion ? 0 : 650);
+  };
 
   const arcsData = useMemo(() => {
     const chain = [origin, ...routeStops].filter(Boolean);
@@ -240,7 +332,10 @@ const GlobeView = memo(function GlobeView({
     if (!cachedCountriesGeo) {
       loadCountriesGeo()
         .then((features) => {
-          if (!cancelled && globeRef.current) globeRef.current.polygonsData(features);
+          if (!cancelled) {
+            setCountriesFeatures(features);
+            if (globeRef.current) globeRef.current.polygonsData(features);
+          }
         })
         .catch(() => {});
     }
@@ -302,13 +397,19 @@ const GlobeView = memo(function GlobeView({
       </div>
 
       <aside className="panel globe-sidebar">
-        <div className="search-field" style={{ marginBottom: 12 }}>
+        <div className="search-field" style={{ marginBottom: 12, flexShrink: 0 }}>
           <Search size={16} aria-hidden="true" />
           <input
             type="search"
-            placeholder="Search hubs (Tokyo, Paris, Bali, Rome...)"
+            placeholder="Search city or country..."
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter" && allMatches.length > 0) {
+                e.preventDefault();
+                selectAndFly(allMatches[0]);
+              }
+            }}
             aria-label="Search global hub"
           />
         </div>
@@ -351,26 +452,33 @@ const GlobeView = memo(function GlobeView({
         )}
 
         <div className="globe-hub-list">
-          {hubMatches.map((h) => {
-            const inRoute = routeStops.some((s) => s.id === h.id);
-            return (
-              <button
-                key={h.id}
-                type="button"
-                className={`globe-hub-row${selectedHub?.id === h.id ? " is-active" : ""}`}
-                onClick={() => {
-                  onSelectHub(h);
-                  globeRef.current?.pointOfView({ lat: h.lat, lng: h.lng, altitude: 1.75 }, 650);
-                }}
-              >
-                <div>
-                  <strong>{h.name}</strong>
-                  <span>{h.tag}</span>
-                </div>
-                {inRoute && <span className="map-added-tag"><Check size={12} /> In Plan</span>}
-              </button>
-            );
-          })}
+          {isGeoSearching && allMatches.length === 0 ? (
+            <p className="sample-note" style={{ padding: "8px 4px", margin: 0 }}>
+              Searching worldwide...
+            </p>
+          ) : allMatches.length === 0 ? (
+            <p className="sample-note" style={{ padding: "8px 4px", margin: 0 }}>
+              No matching city or country found for &ldquo;{searchQuery.trim()}&rdquo;.
+            </p>
+          ) : (
+            allMatches.map((h) => {
+              const inRoute = routeStops.some((s) => s.id === h.id);
+              return (
+                <button
+                  key={h.id}
+                  type="button"
+                  className={`globe-hub-row${selectedHub?.id === h.id ? " is-active" : ""}`}
+                  onClick={() => selectAndFly(h)}
+                >
+                  <div>
+                    <strong>{h.name}</strong>
+                    <span>{h.tag}</span>
+                  </div>
+                  {inRoute && <span className="map-added-tag"><Check size={12} /> In Plan</span>}
+                </button>
+              );
+            })
+          )}
         </div>
       </aside>
     </div>

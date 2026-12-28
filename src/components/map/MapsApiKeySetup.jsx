@@ -1,8 +1,11 @@
 import { ExternalLink, KeyRound } from "lucide-react";
 
 /**
- * Shown on the Google Map tab when no VITE_GOOGLE_MAPS_API_KEY is configured.
- * Allows pasting a free Maps Demo Key for the current browser tab only.
+ * API key setup card shown on the Google Map tab when no key is configured.
+ * What it does: lets users paste a temporary Maps Demo Key (current browser tab
+ *   only) or follow links to configure VITE_GOOGLE_MAPS_API_KEY properly.
+ * How to use: rendered by MapExplorerPage.jsx when `apiKey` is empty.
+ * How to change: edit setup copy or helper links inside the JSX below.
  */
 export default function MapsApiKeySetup({ keyDraft, onChangeDraft, onSubmit }) {
   return (

@@ -46,6 +46,10 @@ function stripNonWikimediaPhoto(item) {
 /**
  * Central state hook connecting every view in SAHYADRI:
  * Home ↔ Destinations ↔ Heritage ↔ 3D Globe / Google Map ↔ Travel Planner ↔ Visitor Info.
+ * What it does: manages favourites, itinerary, saved trips, ticked map items,
+ *   active world destination (customJourney), departure origin, globe route, and budget prefs.
+ * How to use: call `const trip = useTripState()` once in App.jsx and pass props down.
+ * How to change: edit DEFAULT_ITINERARY, DEFAULT_PREFS, or storage KEYS above.
  */
 export function useTripState() {
   const [favourites, setFavourites] = useState(() => readStorage(KEYS.favourites, ["sangamner", "ellora"]));

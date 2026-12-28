@@ -1,8 +1,11 @@
 /* ==========================================================================
    Shared Wikipedia API Client, Caching, Queue & Photo Filters
-   - Max 3 concurrent Wikipedia requests with automatic HTTP 429 retry
-   - Never caches failed/empty results so transient errors recover automatically
-   - Filters out flags (multilingual), emblems, SVGs, locator maps, and logos
+   What it does: throttles Wikipedia calls (max 3 at once), retries HTTP 429
+     once after 750ms, skips caching failed/empty responses, and filters flags/maps.
+   How to use: import wikiFetchJson, readSessionCache/writeSessionCache, dedupe,
+     isCleanPhoto, fetchPageImage, or searchBestCleanPhoto.
+   How to change: tune MAX_CONCURRENT_WIKI, bump SESSION_PREFIX to clear cached
+     photos for all users, or extend BAD_PHOTO_RE to reject unwanted image types.
    ========================================================================== */
 
 const MEM_BUCKETS = {

@@ -25,14 +25,27 @@ import {
   fetchHeroPhoto,
   fetchNearbyLandmarksWiki,
   fetchPlaceSummary,
-  fetchWorldHeritageStories,
-  resolvePlacePhoto
+  fetchTopCountryPlacesWiki,
+  fetchWorldHeritageStories
 } from "../../services/worldPlacesApi.js";
+import SmartPlaceImage from "../SmartPlaceImage.jsx";
+
+function withTimeout(promise, ms, label) {
+  let timer;
+  return Promise.race([
+    promise,
+    new Promise((_, reject) => {
+      timer = window.setTimeout(() => reject(new Error(`${label} timed out after ${ms / 1000}s`)), ms);
+    })
+  ]).finally(() => window.clearTimeout(timer));
+}
 
 const DEFAULT_CENTER = { lat: 19.5678, lng: 74.2115 }; // Sangamner, Maharashtra
 
+// Quick-jump preset chips shown above the map (set isCountry/isRegion so
+// Wikipedia fallback searches the whole country/region instead of a 10 km pin).
 const QUICK_LOCATIONS = [
-  { label: "France", lat: 46.6034, lng: 1.8883, zoom: 6, radius: 50000 },
+  { label: "France", lat: 46.6034, lng: 1.8883, zoom: 6, radius: 50000, isCountry: true },
   { label: "Paris, France", lat: 48.8566, lng: 2.3522, zoom: 12, radius: 15000 },
   { label: "Kyoto, Japan", lat: 35.0116, lng: 135.7681, zoom: 12, radius: 15000 },
   { label: "Rome, Italy", lat: 41.9028, lng: 12.4964, zoom: 12, radius: 15000 },
@@ -94,7 +107,11 @@ function safeGooglePhoto(place) {
 
 /**
  * Interactive Google Maps + Places API (New) discovery workspace.
- * Falls back honestly to Wikipedia Geosearch landmarks if Places hits daily quota (429).
+ * What it does: autocompletes locations, searches nearby Stops/Food/Stays around
+ *   any clicked coordinate, adds ticked items to Planner, and falls back to
+ *   Wikipedia Geosearch landmarks if Places hits daily quota (429).
+ * How to use: rendered inside <APIProvider> by MapExplorerPage.jsx.
+ * How to change: edit preset cities in QUICK_LOCATIONS or pin colors/types in PLACE_GROUPS.
  */
 export default function GoogleMapWorkspace({
   customPlanItems,
@@ -125,8 +142,29 @@ export default function GoogleMapWorkspace({
   const lastSearchKeyRef = useRef("");
   const lastNearbyKeyRef = useRef("");
   const userPickedRef = useRef(false);
+  const targetMetaRef = useRef({ isCountry: false, isRegion: false });
+  const searchBarRef = useRef(null);
 
   const centerKey = serializeCoord(selectedCenter);
+
+  // Close suggestions dropdown on outside click or Escape key
+  useEffect(() => {
+    if (suggestions.length === 0) return;
+    const onPointerDown = (e) => {
+      if (searchBarRef.current && !searchBarRef.current.contains(e.target)) {
+        setSuggestions([]);
+      }
+    };
+    const onKeyDown = (e) => {
+      if (e.key === "Escape") setSuggestions([]);
+    };
+    document.addEventListener("mousedown", onPointerDown);
+    document.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.removeEventListener("mousedown", onPointerDown);
+      document.removeEventListener("keydown", onKeyDown);
+    };
+  }, [suggestions.length]);
 
   // Debounced Places API (New) AutocompleteSuggestion
   useEffect(() => {
@@ -139,6 +177,7 @@ export default function GoogleMapWorkspace({
     }
     if (lastSearchKeyRef.current === trimmed) return;
 
+    let cancelled = false;
     const timer = window.setTimeout(async () => {
       try {
         setIsSearching(true);
@@ -150,55 +189,98 @@ export default function GoogleMapWorkspace({
           input: trimmed,
           sessionToken: sessionTokenRef.current
         });
+        if (cancelled) return;
         lastSearchKeyRef.current = trimmed;
         setSuggestions(list || []);
       } catch (err) {
+        if (cancelled) return;
         lastSearchKeyRef.current = trimmed;
         setSearchError(err?.message || "Could not load autocomplete suggestions. Check Places API (New) access.");
         setSuggestions([]);
       } finally {
-        setIsSearching(false);
+        if (!cancelled) setIsSearching(false);
       }
     }, 320);
 
-    return () => window.clearTimeout(timer);
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+    };
   }, [placesLib, searchInput]);
 
-  // Nearby Search (New) with clean Wikipedia Geosearch fallback
+  // Fast Nearby Search (New): renders Google Places immediately without blocking
+  // on Wikipedia thumbnails or heritage chapters; falls back cleanly on timeout/quota.
   useEffect(() => {
     if (!placesLib || lastNearbyKeyRef.current === centerKey) return;
 
     let cancelled = false;
+    const isCountryTarget = Boolean(targetMetaRef.current.isCountry);
+    const isRegionTarget = Boolean(targetMetaRef.current.isRegion);
+
+    const hydrateJourneyInBackground = (grouped) => {
+      if (!userPickedRef.current || typeof onSetCustomJourney !== "function") return;
+      Promise.all([
+        fetchPlaceSummary(locationLabel),
+        fetchHeroPhoto(locationLabel),
+        fetchWorldHeritageStories(locationLabel)
+      ])
+        .then(([mainSummary, heroPhoto, heritageStories]) => {
+          if (cancelled) return;
+          const heroPhotoObj =
+            (heroPhoto?.photoUrl ? heroPhoto : null) ||
+            (mainSummary?.photoUrl
+              ? { photoUrl: mainSummary.photoUrl, attribution: mainSummary.attribution, attributionUrl: mainSummary.attributionUrl || mainSummary.sourceUrl }
+              : null) ||
+            grouped.stop?.find((x) => x.photoUrl) ||
+            null;
+          onSetCustomJourney({
+            mainPlace: {
+              name: locationLabel,
+              description: mainSummary?.description || "Selected worldwide destination",
+              overview: mainSummary?.extract || `Live stops, food, stays, and heritage stories fetched for ${locationLabel}.`,
+              sourceUrl: mainSummary?.sourceUrl || "",
+              lat: selectedCenter.lat,
+              lng: selectedCenter.lng,
+              photoUrl: heroPhotoObj?.photoUrl || null,
+              attribution: heroPhotoObj?.attribution || "",
+              attributionUrl: heroPhotoObj?.attributionUrl || "",
+              googleMapsURI: `https://www.google.com/maps/search/?api=1&query=${selectedCenter.lat.toFixed(5)},${selectedCenter.lng.toFixed(5)}`
+            },
+            stops: grouped.stop || [],
+            food: grouped.food || [],
+            stays: grouped.stay || [],
+            heritageStories: heritageStories || [],
+            updatedAt: Date.now()
+          });
+        })
+        .catch(() => {
+          /* background enrichment is optional */
+        });
+    };
+
     const runSearch = async () => {
       setIsLoadingNearby(true);
       setNearbyError("");
+      setActiveMarker(null);
       try {
         const { Place, SearchNearbyRankPreference } = placesLib;
-        const mainSummaryPromise = fetchPlaceSummary(locationLabel);
-        const heroPhotoPromise = fetchHeroPhoto(locationLabel);
-        const heritagePromise = fetchWorldHeritageStories(locationLabel);
-
         const entries = await Promise.all(
           PLACE_GROUPS.map(async (group) => {
-            const { places } = await Place.searchNearby({
-              fields: ["id", "displayName", "location", "formattedAddress", "rating", "userRatingCount", "googleMapsURI", "photos"],
-              locationRestriction: { center: selectedCenter, radius: selectedRadius },
-              includedPrimaryTypes: group.includedPrimaryTypes,
-              maxResultCount: 8,
-              rankPreference: SearchNearbyRankPreference.POPULARITY
-            });
-            const topPlaces = (places || []).filter((p) => p.location);
-            const mapped = await Promise.all(
-              topPlaces.map(async (p, idx) => {
-                let photoMeta = safeGooglePhoto(p);
-                if (!photoMeta.photoUrl && (group.id === "stop" || idx < 4)) {
-                  const resolved = await resolvePlacePhoto(p.displayName, locationLabel);
-                  photoMeta = {
-                    photoUrl: resolved.photoUrl,
-                    attribution: resolved.attribution,
-                    attributionUrl: resolved.attributionUrl
-                  };
-                }
+            const { places } = await withTimeout(
+              Place.searchNearby({
+                fields: ["id", "displayName", "location", "formattedAddress", "rating", "userRatingCount", "googleMapsURI", "photos"],
+                locationRestriction: { center: selectedCenter, radius: selectedRadius },
+                includedPrimaryTypes: group.includedPrimaryTypes,
+                maxResultCount: 8,
+                rankPreference: SearchNearbyRankPreference.POPULARITY
+              }),
+              10000,
+              `Google Places (${group.id})`
+            );
+            const mapped = (places || [])
+              .filter((p) => p.location)
+              .map((p) => {
+                const photoMeta = safeGooglePhoto(p);
                 return {
                   id: `gmp_${p.id}`,
                   placeId: p.id,
@@ -215,93 +297,53 @@ export default function GoogleMapWorkspace({
                   attributionUrl: photoMeta.attributionUrl,
                   regionLabel: locationLabel
                 };
-              })
-            );
+              });
             return [group.id, mapped];
           })
         );
 
-        const grouped = Object.fromEntries(entries);
-        const [mainSummary, heroPhoto, heritageStories] = await Promise.all([mainSummaryPromise, heroPhotoPromise, heritagePromise]);
         if (cancelled) return;
-
+        const grouped = Object.fromEntries(entries);
         lastNearbyKeyRef.current = centerKey;
         setResults(grouped);
-        setActiveMarker(null);
-
-        if (userPickedRef.current && typeof onSetCustomJourney === "function") {
-          const heroPhotoObj =
-            (heroPhoto?.photoUrl ? heroPhoto : null) ||
-            (mainSummary.photoUrl ? { photoUrl: mainSummary.photoUrl, attribution: mainSummary.attribution, attributionUrl: mainSummary.attributionUrl || mainSummary.sourceUrl } : null) ||
-            grouped.stop?.find((x) => x.photoUrl) ||
-            null;
-          onSetCustomJourney({
-            mainPlace: {
-              name: locationLabel,
-              description: mainSummary.description || "Selected worldwide destination",
-              overview: mainSummary.extract || `Live stops, food, stays, and heritage stories fetched for ${locationLabel}.`,
-              sourceUrl: mainSummary.sourceUrl || "",
-              lat: selectedCenter.lat,
-              lng: selectedCenter.lng,
-              photoUrl: heroPhotoObj?.photoUrl || null,
-              attribution: heroPhotoObj?.attribution || "",
-              attributionUrl: heroPhotoObj?.attributionUrl || "",
-              googleMapsURI: `https://www.google.com/maps/search/?api=1&query=${selectedCenter.lat.toFixed(5)},${selectedCenter.lng.toFixed(5)}`
-            },
-            stops: grouped.stop || [],
-            food: grouped.food || [],
-            stays: grouped.stay || [],
-            heritageStories: heritageStories || [],
-            updatedAt: Date.now()
-          });
-        }
+        setIsLoadingNearby(false);
+        hydrateJourneyInBackground(grouped);
       } catch (err) {
         if (cancelled) return;
         lastNearbyKeyRef.current = centerKey;
         const rawMsg = err?.message || "";
         const isQuota = /429|RESOURCE_EXHAUSTED|quota/i.test(rawMsg);
-        const wikiStops = await fetchNearbyLandmarksWiki(selectedCenter.lat, selectedCenter.lng, locationLabel, 8);
-        if (!cancelled && wikiStops.length > 0) {
-          setResults({ stop: wikiStops, food: [], stay: [] });
+        const isTimeout = /timed out/i.test(rawMsg);
+
+        // Use regional/country landmark search for broad areas (e.g. Konkan, Maharashtra,
+        // Tuscany, France) so fallbacks return real landmarks instead of rural centroids.
+        let wikiStops = [];
+        if (isCountryTarget || isRegionTarget || selectedRadius >= 35000) {
+          wikiStops = await fetchTopCountryPlacesWiki(locationLabel, 8, { isRegion: !isCountryTarget });
         }
+        if (wikiStops.length < 3) {
+          const nearby = await fetchNearbyLandmarksWiki(selectedCenter.lat, selectedCenter.lng, locationLabel, 8);
+          wikiStops = [...wikiStops, ...nearby]
+            .filter((item, i, arr) => arr.findIndex((x) => x.id === item.id) === i)
+            .slice(0, 8);
+        }
+        if (cancelled) return;
+
+        const fallbackGrouped = { stop: wikiStops, food: [], stay: [] };
+        setResults(fallbackGrouped);
+        setIsLoadingNearby(false);
         setNearbyError(
           isQuota
             ? wikiStops.length > 0
-              ? "Google Places daily quota reached — showing real nearby Wikipedia landmarks below (live dining/lodging paused until quota resets)."
-              : "Google Places daily quota reached for this demo key — showing live Wikipedia overview & heritage stories for this destination instead."
-            : rawMsg || "Nearby Search (New) failed. Ensure Places API (New) is enabled on your API key or Maps Demo Key."
+              ? "Google Places daily quota reached — showing real Wikipedia landmarks below (live dining/lodging paused until quota resets)."
+              : "Google Places daily quota reached for this demo key — showing Wikipedia overview & heritage stories for this destination instead."
+            : isTimeout
+              ? wikiStops.length > 0
+                ? "Google Places responded too slowly — showing real Wikipedia landmarks below so you can keep planning."
+                : "Google Places timed out. Try a smaller city or click again."
+              : rawMsg || "Nearby Search (New) failed. Ensure Places API (New) is enabled on your API key or Maps Demo Key."
         );
-        if (userPickedRef.current && typeof onSetCustomJourney === "function") {
-          const [mainSummary, heroPhoto, heritageStories] = await Promise.all([
-            fetchPlaceSummary(locationLabel),
-            fetchHeroPhoto(locationLabel),
-            fetchWorldHeritageStories(locationLabel)
-          ]);
-          if (!cancelled) {
-            const bestPhoto = heroPhoto?.photoUrl ? heroPhoto : mainSummary;
-            onSetCustomJourney({
-              mainPlace: {
-                name: locationLabel,
-                description: mainSummary.description || "Selected worldwide destination",
-                overview: mainSummary.extract || `Selected destination: ${locationLabel}. Open Google Maps for live nearby dining and lodging.`,
-                sourceUrl: mainSummary.sourceUrl || "",
-                lat: selectedCenter.lat,
-                lng: selectedCenter.lng,
-                photoUrl: bestPhoto.photoUrl || null,
-                attribution: bestPhoto.attribution || "",
-                attributionUrl: bestPhoto.attributionUrl || mainSummary.sourceUrl || "",
-                googleMapsURI: `https://www.google.com/maps/search/?api=1&query=${selectedCenter.lat.toFixed(5)},${selectedCenter.lng.toFixed(5)}`
-              },
-              stops: wikiStops,
-              food: [],
-              stays: [],
-              heritageStories: heritageStories || [],
-              updatedAt: Date.now()
-            });
-          }
-        }
-      } finally {
-        if (!cancelled) setIsLoadingNearby(false);
+        hydrateJourneyInBackground(fallbackGrouped);
       }
     };
 
@@ -313,8 +355,12 @@ export default function GoogleMapWorkspace({
   }, [placesLib, centerKey]);
 
   const moveCamera = useCallback(
-    (lat, lng, label, zoom = 12, radius = 15000) => {
+    (lat, lng, label, zoom = 12, radius = 15000, meta = {}) => {
       userPickedRef.current = true;
+      targetMetaRef.current = {
+        isCountry: Boolean(meta.isCountry),
+        isRegion: Boolean(meta.isRegion)
+      };
       setSelectedRadius(Math.min(50000, radius));
       setSelectedCenter({ lat, lng });
       setLocationLabel(label);
@@ -342,25 +388,45 @@ export default function GoogleMapWorkspace({
 
   useEffect(() => {
     if (!focusTarget) return;
-    moveCamera(focusTarget.lat, focusTarget.lng, focusTarget.name, focusTarget.zoom || 12, focusTarget.radius || 15000);
+    const isCountry = Boolean(focusTarget.isCountry) || String(focusTarget.id || "").startsWith("country_");
+    const isRegion = Boolean(focusTarget.isRegion) || String(focusTarget.id || "").startsWith("region_");
+    moveCamera(
+      focusTarget.lat,
+      focusTarget.lng,
+      focusTarget.name,
+      focusTarget.zoom || (isCountry ? 6 : isRegion ? 8 : 12),
+      focusTarget.radius || (isCountry ? 50000 : isRegion ? 40000 : 15000),
+      { isCountry, isRegion }
+    );
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [focusTarget?.id, focusTarget?.lat, focusTarget?.lng]);
 
   const handleSelectSuggestion = async (suggestion) => {
+    // Close dropdown immediately and prevent selecting a result from re-triggering autocomplete
+    setSuggestions([]);
+    setIsSearching(false);
+    setSearchError("");
     try {
       const place = suggestion.placePrediction.toPlace();
       await place.fetchFields({ fields: ["displayName", "location", "formattedAddress", "types"] });
       sessionTokenRef.current = null;
-      setSuggestions([]);
       if (place.location) {
         const lat = typeof place.location.lat === "function" ? place.location.lat() : place.location.lat;
         const lng = typeof place.location.lng === "function" ? place.location.lng() : place.location.lng;
         const label = place.displayName || place.formattedAddress || searchInput;
         const types = place.types || [];
         const isCountry = types.includes("country");
-        const isState = types.includes("administrative_area_level_1");
+        const isState = types.includes("administrative_area_level_1") || types.includes("natural_feature");
+        lastSearchKeyRef.current = label.trim();
         setSearchInput(label);
-        moveCamera(lat, lng, label, isCountry ? 6 : isState ? 8 : 12, isCountry ? 50000 : isState ? 40000 : 15000);
+        moveCamera(
+          lat,
+          lng,
+          label,
+          isCountry ? 6 : isState ? 8 : 12,
+          isCountry ? 50000 : isState ? 40000 : 15000,
+          { isCountry, isRegion: isState }
+        );
       }
     } catch (err) {
       setSearchError(err?.message || "Could not load selected place details.");
@@ -368,6 +434,7 @@ export default function GoogleMapWorkspace({
   };
 
   const handleMapClick = (event) => {
+    setSuggestions([]);
     const latLng = event.detail?.latLng;
     if (!latLng) return;
     const lat = Number(latLng.lat);
@@ -382,14 +449,20 @@ export default function GoogleMapWorkspace({
   return (
     <div className="map-explorer-grid">
       <div className="map-canvas-panel">
-        <div className="map-search-bar">
+        <div className="map-search-bar" ref={searchBarRef}>
           <div className="search-field map-search-input">
             <Search size={17} aria-hidden="true" />
             <input
               type="search"
-              placeholder="Search any city or place worldwide (e.g., Tokyo, Pune, Rome)..."
+              placeholder="Search city or place worldwide..."
               value={searchInput}
               onChange={(e) => setSearchInput(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter" && suggestions.length > 0) {
+                  e.preventDefault();
+                  handleSelectSuggestion(suggestions[0]);
+                }
+              }}
               aria-label="Search worldwide destination on Google Maps"
             />
             {isSearching && <Loader2 size={16} className="spin" aria-hidden="true" />}
@@ -415,7 +488,15 @@ export default function GoogleMapWorkspace({
 
         <div className="map-quick-chips">
           {QUICK_LOCATIONS.map((q) => (
-            <button key={q.label} type="button" className="chip-btn" onClick={() => moveCamera(q.lat, q.lng, q.label, q.zoom, q.radius)}>
+            <button
+              key={q.label}
+              type="button"
+              className="chip-btn"
+              onClick={() => {
+                setSuggestions([]);
+                moveCamera(q.lat, q.lng, q.label, q.zoom, q.radius, { isCountry: q.isCountry, isRegion: q.isRegion });
+              }}
+            >
               <Globe size={13} aria-hidden="true" style={{ marginRight: 4, verticalAlign: "-2px" }} />
               {q.label}
             </button>
@@ -562,7 +643,19 @@ export default function GoogleMapWorkspace({
                     <li key={place.id} className={`map-place-row${checked ? " is-ticked" : ""}`}>
                       <label className="map-place-check">
                         <input type="checkbox" checked={checked} onChange={() => onToggleCustomPlace(place)} />
-                        {place.photoUrl && <img className="map-place-thumb" src={place.photoUrl} alt="" width="56" height="56" loading="lazy" />}
+                        {(place.photoUrl || place.type === "stop") && (
+                          <div className="map-place-thumb-wrap" style={{ width: 56, height: 56, flexShrink: 0, overflow: "hidden", borderRadius: 8 }}>
+                            <SmartPlaceImage
+                              src={place.photoUrl || ""}
+                              alt={place.name}
+                              fallbackQuery={place.name}
+                              cityHint={locationLabel}
+                              className="map-place-thumb"
+                              width={56}
+                              height={56}
+                            />
+                          </div>
+                        )}
                         <div className="map-place-info">
                           <strong>{place.name}</strong>
                           <span>

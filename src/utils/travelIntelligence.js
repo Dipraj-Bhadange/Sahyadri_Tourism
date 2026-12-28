@@ -1,12 +1,14 @@
 /* ==========================================================================
    SAHYADRI Global Travel Intelligence Engine
-   - Real Haversine great-circle distances (zero fabricated coordinates)
-   - Transparent sample planning estimates (clearly labelled; verify live fares)
-   - Multi-currency display (INR, USD, EUR, GBP, JPY, THB, IDR)
-   - 7 transportation modes: Flights, Trains, Buses, Cars, Taxis, Walking, Ferries
-   - Multi-destination sequencing & intelligent Budget Optimizer
+   What it does: computes Haversine distances, 7 transport mode estimates,
+     multi-currency formatting, and sample trip budgets with savings tips.
+   How to use: import GLOBAL_HUBS, CURRENCIES, TIERS, formatMoney,
+     evaluateTransportModes, or computeRouteBudget in Planner/Globe/VisitorInfo.
+   How to change: edit hubs, FX rates, or daily INR costs directly below.
    ========================================================================== */
 
+// Preset cities shown on the 3D Globe & departure selector.
+// costIndex scales daily stay/food/activity estimates (1.0 = baseline).
 export const GLOBAL_HUBS = [
   { id: "hub_sangamner", name: "Sangamner, India", shortName: "Sangamner", country: "India", currency: "INR", lat: 19.5678, lng: 74.2115, isCoastal: false, costIndex: 0.72, tag: "Maharashtra Heritage Origin" },
   { id: "hub_mumbai", name: "Mumbai, India", shortName: "Mumbai", country: "India", currency: "INR", lat: 19.076, lng: 72.8777, isCoastal: true, costIndex: 0.95, tag: "Gateway of India & Konkan" },
@@ -35,12 +37,14 @@ export const CURRENCIES = {
   IDR: { symbol: "Rp ", rateFromINR: 190, label: "IDR (Rp)" }
 };
 
+// Travel tiers used by the Budget Optimizer (sample daily INR costs before costIndex).
 export const TIERS = {
   budget: { id: "budget", label: "Backpacker", stayINR: 1100, foodINR: 550, activityINR: 350, flightMult: 0.9 },
   comfort: { id: "comfort", label: "Comfort", stayINR: 3400, foodINR: 1300, activityINR: 850, flightMult: 1.0 },
   heritage: { id: "heritage", label: "Boutique / Heritage", stayINR: 7800, foodINR: 2600, activityINR: 1700, flightMult: 1.35 }
 };
 
+// Converts an INR amount into the selected display currency (e.g. formatMoney(5000, "USD")).
 export function formatMoney(amountINR, currencyCode = "INR") {
   const cur = CURRENCIES[currencyCode] || CURRENCIES.INR;
   const val = amountINR * cur.rateFromINR;

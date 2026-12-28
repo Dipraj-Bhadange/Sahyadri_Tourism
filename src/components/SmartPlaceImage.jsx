@@ -1,13 +1,14 @@
 import { memo, useEffect, useState } from "react";
 import { MapPin } from "lucide-react";
-import { resolvePlacePhoto } from "../utils/worldData.js";
+import { resolvePlacePhoto } from "../services/worldPlacesApi.js";
 
 /**
- * Shared self-healing place image component used across FlightRoute, HomePage,
- * DestinationsPage, and HeritagePage.
- * - Resolves missing or broken images automatically through the throttled
- *   Wikipedia queue (max 3 concurrent requests, 429 retry, zero empty caching).
- * - Never substitutes an unrelated hero banner when a card photo fails.
+ * Shared self-healing place image component.
+ * What it does: renders `src`, auto-resolves missing or broken images via the
+ *   throttled Wikipedia queue (max 3 concurrent, 429 retry, zero empty caching),
+ *   and shows a clean fallback box instead of a broken image icon or duplicate hero.
+ * How to use: <SmartPlaceImage src={url} alt={name} fallbackQuery={name} cityHint={city} />
+ * How to change: adjust fallback styling (.journey-media-fallback) in src/styles.css.
  */
 const SmartPlaceImage = memo(function SmartPlaceImage({
   src = "",

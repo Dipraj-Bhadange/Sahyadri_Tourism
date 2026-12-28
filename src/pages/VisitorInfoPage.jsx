@@ -1,3 +1,11 @@
+/**
+ * Dynamic Visitor Info & Readiness page ("/visitor-info").
+ * What it does: adapts readiness summary, weather, "How to Reach" snapshot,
+ *   4 guide cards, and an interactive localStorage packing checklist to the
+ *   active itinerary (with a toggle to view the classic Maharashtra guide).
+ * How to change: edit default seasons, guides, and FAQs in src/data/heritageData.js,
+ *   or modify the checklist storage key (CHECKLIST_KEY) below.
+ */
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import {
@@ -16,23 +24,12 @@ import {
 } from "lucide-react";
 import { DESTINATIONS, FAQS, SEASONS, VISITOR_GUIDES } from "../data/heritageData.js";
 import LiveWeatherChip from "../components/LiveWeatherChip.jsx";
-import { fetchLiveWeather } from "../utils/worldData.js";
-import {
-  CURRENCIES,
-  TIERS,
-  evaluateTransportModes
-} from "../utils/travelIntelligence.js";
+import { fetchLiveWeather } from "../services/weatherApi.js";
+import { CURRENCIES, TIERS, evaluateTransportModes } from "../utils/travelIntelligence.js";
+import { readStorage, writeStorage } from "../utils/storage.js";
 
+// Bump this version suffix if you rename checklist item IDs below.
 const CHECKLIST_KEY = "sahyadri_packing_checklist_v1";
-
-function readChecked() {
-  try {
-    const raw = window.localStorage.getItem(CHECKLIST_KEY);
-    return raw ? JSON.parse(raw) : {};
-  } catch {
-    return {};
-  }
-}
 
 export default function VisitorInfoPage({
   itinerary = { title: "", selectedIds: [], startDate: "", days: 5, notes: "" },
@@ -45,7 +42,7 @@ export default function VisitorInfoPage({
 }) {
   const [form, setForm] = useState({ name: "", email: "", topic: "General Planning", message: "" });
   const [feedback, setFeedback] = useState(null);
-  const [checkedItems, setCheckedItems] = useState(() => readChecked());
+  const [checkedItems, setCheckedItems] = useState(() => readStorage(CHECKLIST_KEY, {}));
   const [liveWeather, setLiveWeather] = useState(null);
   const [showMaharashtraOnly, setShowMaharashtraOnly] = useState(false);
 
@@ -93,10 +90,9 @@ export default function VisitorInfoPage({
     };
   }, [activeTarget.lat, activeTarget.lng]);
 
+  // Persist checklist toggles via shared safe localStorage helper
   useEffect(() => {
-    try {
-      window.localStorage.setItem(CHECKLIST_KEY, JSON.stringify(checkedItems));
-    } catch { /* ignore */ }
+    writeStorage(CHECKLIST_KEY, checkedItems);
   }, [checkedItems]);
 
   const mhStops = useMemo(

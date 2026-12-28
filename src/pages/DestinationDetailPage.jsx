@@ -1,3 +1,10 @@
+/**
+ * Single destination guide page ("/destinations/:id").
+ * What it does: shows a gallery switcher, overview, history, cultural notes,
+ *   visitor info, travel tips, nearby attractions, and save/add-to-planner actions.
+ * How to change: edit any destination's text, images, tips, or nearby links in
+ *   DESTINATIONS inside src/data/heritageData.js.
+ */
 import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { ArrowLeft, Calendar, Check, Clock, Compass, Heart, Info, MapPin, Plus } from "lucide-react";

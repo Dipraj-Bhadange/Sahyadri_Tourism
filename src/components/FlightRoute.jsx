@@ -1,3 +1,16 @@
+/**
+ * Scroll-driven paper-plane journey ("Follow the Journey").
+ * What it does: flies a custom folded SVG paper plane along a curved path
+ *   synced to scroll progress across:
+ *     1. Default Maharashtra stops (JOURNEY_STOPS + STOP_BRANCHES)
+ *     2. Any active worldwide destination (customJourney)
+ *     3. All user-selected locations combined (Selected Locations Tree)
+ * How to use: rendered on HomePage.jsx with trip state props from App.jsx.
+ * How to change:
+ *   - Default stops/branches: edit src/data/heritageData.js
+ *   - Dynamic branch rules (Sub-place / Food / Stay): edit buildDynamicBranches below
+ *   - Scroll curve / animation speed: edit easeInOutCubic & autoFly below
+ */
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import {
@@ -18,6 +31,7 @@ import {
   Utensils
 } from "lucide-react";
 import { JOURNEY_STOPS, STOP_BRANCHES } from "../data/heritageData.js";
+import { haversineKm } from "../utils/travelIntelligence.js";
 import SmartPlaceImage from "./SmartPlaceImage.jsx";
 import { FoldedPaperPlane, PlaneIcon } from "./Icons.jsx";
 
@@ -29,71 +43,100 @@ const KIND_META = {
   stay: { label: "Stay", Icon: BedDouble }
 };
 
-const TreeBranchesDefault = memo(function TreeBranchesDefault({ stopId }) {
-  const branches = STOP_BRANCHES[stopId] || [];
-  if (!branches.length) return null;
-  return (
-    <div className="tree-branch-wrap" aria-label="Connected sub-places">
-      <div className="tree-stem-label">Connected branches</div>
-      <ul className="tree-branch-list">
-        {branches.map((b) => {
-          const { label, Icon } = KIND_META[b.kind] || KIND_META.stop;
-          return (
-            <li key={b.title} className={`tree-branch-node is-${b.kind}`}>
-              <span className="tree-branch-dot" aria-hidden="true">
-                <Icon size={12} />
-              </span>
-              <div className="tree-branch-copy">
-                <strong>{b.title}</strong>
-                <span>
-                  {label} &middot; {b.note}
-                </span>
-              </div>
-            </li>
-          );
-        })}
-      </ul>
-    </div>
-  );
-});
+const hasCoords = (p) => typeof p?.lat === "number" && typeof p?.lng === "number";
 
-const TreeBranchesLive = memo(function TreeBranchesLive({ title, items, tickedIds, onToggleCustomPlace }) {
+// Picks the closest real place (by Haversine distance) excluding self.
+function nearestPlace(target, pool = [], excludeId = "") {
+  const candidates = pool.filter((item) => item && item.id !== excludeId);
+  if (!candidates.length) return null;
+  if (!hasCoords(target)) return candidates[0];
+  return (
+    candidates
+      .map((item) => ({ item, km: hasCoords(item) ? haversineKm(target, item) : Infinity }))
+      .sort((a, b) => a.km - b.km)[0]?.item || candidates[0]
+  );
+}
+
+// Builds the 3-node Connected Branches list (Sub-place · Food · Stay) for ANY stop.
+// Uses real Google Places / Wikipedia data first; falls back to honest Google Maps
+// search links when live Food/Stay listings are unavailable (zero invented names).
+function buildDynamicBranches({ target, stops = [], food = [], stays = [], excludeId = "" }) {
+  const label = (target?.name || "this area").split(",")[0].trim();
+  const nearUrl = (q) =>
+    `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${q} near ${target?.name || label}`)}`;
+
+  const formatNote = (item, fallback) => {
+    if (hasCoords(target) && hasCoords(item)) {
+      const km = haversineKm(target, item);
+      if (km > 0.05 && km < 2500) return km < 1 ? `${Math.round(km * 1000)} m away` : `${km.toFixed(1)} km away`;
+    }
+    return fallback;
+  };
+
+  const row = (kind, item, fallbackTitle, fallbackNote, mapsQuery) =>
+    item
+      ? { kind, title: item.name, note: formatNote(item, item.address || fallbackNote), place: item, href: item.googleMapsURI }
+      : { kind, title: fallbackTitle, note: fallbackNote, place: null, href: nearUrl(mapsQuery) };
+
+  return [
+    row("stop", nearestPlace(target, stops, excludeId), `Attractions near ${label}`, "Explore landmarks on Google Maps", "tourist attractions"),
+    row("food", nearestPlace(target, food), `Local food near ${label}`, "Discover dining on Google Maps", "restaurants"),
+    row("stay", nearestPlace(target, stays), `Stays near ${label}`, "Compare lodging on Google Maps", "hotels")
+  ];
+}
+
+// Single reusable branch-tree renderer for Maharashtra stops, dynamic worldwide
+// stops, and ticked picks (keeps exact CSS classes, icons, checkboxes, and links).
+const BranchTree = memo(function BranchTree({ title = "Connected branches", ariaLabel, items, tickedIds, onToggleCustomPlace }) {
   if (!items || !items.length) return null;
   return (
-    <div className="tree-branch-wrap" aria-label={title}>
+    <div className="tree-branch-wrap" aria-label={ariaLabel || title}>
       <div className="tree-stem-label">{title}</div>
       <ul className="tree-branch-list">
-        {items.map((place) => {
-          const { Icon } = KIND_META[place.type] || KIND_META.stop;
-          const checked = tickedIds.has(place.id);
+        {items.map((entry, idx) => {
+          const kind = entry.kind || entry.type || "stop";
+          const { label, Icon } = KIND_META[kind] || KIND_META.stop;
+          const place = entry.place;
+          const checked = place && tickedIds ? tickedIds.has(place.id) : false;
+          const rating =
+            place && typeof place.rating === "number"
+              ? ` · ★ ${place.rating.toFixed(1)}${place.ratingCount ? ` (${place.ratingCount.toLocaleString()})` : ""}`
+              : "";
+          const subtitle = entry.note ? `${label} · ${entry.note}${rating}` : `${label}${rating}`;
+
           return (
-            <li key={place.id} className={`tree-branch-node is-${place.type}${checked ? " is-ticked" : ""}`}>
+            <li
+              key={place?.id || `${kind}-${idx}-${entry.title}`}
+              className={`tree-branch-node is-${kind}${checked ? " is-ticked" : ""}`}
+            >
               <span className="tree-branch-dot" aria-hidden="true">
                 <Icon size={12} />
               </span>
-              <label className="tree-branch-live-label">
-                <input
-                  type="checkbox"
-                  checked={checked}
-                  onChange={() => onToggleCustomPlace(place)}
-                />
-                <div className="tree-branch-copy">
-                  <strong>{place.name}</strong>
-                  <span>
-                    {place.rating !== null ? `★ ${place.rating.toFixed(1)}` : "Google Maps"}
-                    {place.ratingCount ? ` (${place.ratingCount.toLocaleString()})` : ""}
-                  </span>
+              {place && onToggleCustomPlace ? (
+                <label className="tree-branch-live-label">
+                  <input type="checkbox" checked={checked} onChange={() => onToggleCustomPlace(place)} />
+                  <div className="tree-branch-copy">
+                    <strong>{entry.title}</strong>
+                    <span>{subtitle}</span>
+                  </div>
+                </label>
+              ) : (
+                <div className="tree-branch-copy" style={{ flex: 1 }}>
+                  <strong>{entry.title}</strong>
+                  <span>{subtitle}</span>
                 </div>
-              </label>
-              <a
-                className="tree-branch-link"
-                href={place.googleMapsURI}
-                target="_blank"
-                rel="noopener noreferrer"
-                aria-label={`Open ${place.name} on Google Maps`}
-              >
-                <ExternalLink size={13} />
-              </a>
+              )}
+              {entry.href && (
+                <a
+                  className="tree-branch-link"
+                  href={entry.href}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  aria-label={`Open ${entry.title} on Google Maps`}
+                >
+                  <ExternalLink size={13} />
+                </a>
+              )}
             </li>
           );
         })}
@@ -107,6 +150,10 @@ const FlightRoute = memo(function FlightRoute({
   favourites,
   customJourney = null,
   customPlanItems = [],
+  origin = null,
+  routeStops = [],
+  showSelectedTree = false,
+  onToggleSelectedTree,
   onToggleStop,
   onToggleFav,
   onToggleCustomPlace,
@@ -139,8 +186,168 @@ const FlightRoute = memo(function FlightRoute({
   const isCustomMode = Boolean(customJourney && customJourney.mainPlace);
   const tickedIds = useMemo(() => new Set(customPlanItems.map((i) => i.id)), [customPlanItems]);
 
-  // Unified normalized stop list for EITHER default Maharashtra OR user's live Google Maps selection
+  // Unified list of ALL selected locations (3D Globe route + active destination + Maharashtra stops + ticked picks)
+  // each paired with its own connected sub-place, food, and stay tree!
+  const selectedLocationGroups = useMemo(() => {
+    const groups = [];
+    const seenKeys = new Set();
+    const usedItemIds = new Set();
+
+    const norm = (str = "") => str.split(",")[0].trim().toLowerCase();
+
+    const collectMatchingPicks = (label) => {
+      const target = norm(label);
+      if (!target) return [];
+      return customPlanItems.filter((item) => {
+        if (usedItemIds.has(item.id)) return false;
+        const reg = norm(item.regionLabel || "");
+        const matched = reg && (reg === target || reg.includes(target) || target.includes(reg));
+        if (matched) usedItemIds.add(item.id);
+        return matched;
+      });
+    };
+
+    // 1. 3D Globe Route Stops
+    routeStops.forEach((hub) => {
+      const key = norm(hub.name);
+      if (!key || seenKeys.has(key)) return;
+      seenKeys.add(key);
+      const isMain = isCustomMode && norm(customJourney.mainPlace.name) === key;
+      const picks = collectMatchingPicks(hub.name);
+      groups.push({
+        id: `sel_globe_${hub.id}`,
+        title: hub.name,
+        badge: "Globe stop",
+        meta: hub.tag || hub.country || "Selected on 3D Globe",
+        location: `${hub.country || "Worldwide"} · ${hub.lat?.toFixed(2) ?? ""}°, ${hub.lng?.toFixed(2) ?? ""}°`,
+        lat: hub.lat,
+        lng: hub.lng,
+        image: isMain ? customJourney.mainPlace.photoUrl || "" : "",
+        attribution: isMain ? customJourney.mainPlace.attribution || "" : "",
+        attributionUrl: isMain ? customJourney.mainPlace.attributionUrl || "" : "",
+        googleMapsURI: `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(hub.name)}`,
+        branches: isMain
+          ? {
+              stops: (customJourney.stops || []).slice(0, 4),
+              food: (customJourney.food || []).slice(0, 3),
+              stays: (customJourney.stays || []).slice(0, 3),
+              picks
+            }
+          : { stops: [], food: [], stays: [], picks }
+      });
+    });
+
+    // 2. Active Worldwide Destination (if not already in routeStops)
+    if (isCustomMode) {
+      const main = customJourney.mainPlace;
+      const key = norm(main.name);
+      if (key && !seenKeys.has(key)) {
+        seenKeys.add(key);
+        groups.push({
+          id: "sel_active_main",
+          title: main.name,
+          badge: "Active destination",
+          meta: main.description || "Selected destination hub",
+          location: `${main.lat.toFixed(3)}, ${main.lng.toFixed(3)}`,
+          lat: main.lat,
+          lng: main.lng,
+          image: main.photoUrl || customJourney.stops?.[0]?.photoUrl || "",
+          attribution: main.attribution || customJourney.stops?.[0]?.attribution || "",
+          attributionUrl: main.attributionUrl || customJourney.stops?.[0]?.attributionUrl || "",
+          googleMapsURI: main.googleMapsURI,
+          branches: {
+            stops: (customJourney.stops || []).slice(0, 4),
+            food: (customJourney.food || []).slice(0, 3),
+            stays: (customJourney.stays || []).slice(0, 3),
+            picks: collectMatchingPicks(main.name)
+          }
+        });
+      }
+    }
+
+    // 3. Selected Maharashtra Heritage Stops
+    selectedIds.forEach((id) => {
+      const stop = JOURNEY_STOPS.find((s) => s.id === id);
+      if (!stop) return;
+      groups.push({
+        id: `sel_mh_${stop.id}`,
+        title: stop.name,
+        badge: "Maharashtra stop",
+        meta: `${stop.location} · ${stop.elevation}`,
+        location: stop.location,
+        image: stop.image,
+        imageAlt: stop.imageAlt,
+        brief: stop.brief,
+        significance: stop.significance,
+        defaultStopId: stop.id,
+        defaultBranches: STOP_BRANCHES[stop.id] || []
+      });
+    });
+
+    // 4. Any remaining ticked Google Maps / Wikipedia items grouped by regionLabel
+    // (skip items whose place name already appeared as a top-level globe/active stop)
+    const leftover = customPlanItems.filter((i) => !usedItemIds.has(i.id) && !seenKeys.has(norm(i.name || "")));
+    if (leftover.length > 0) {
+      const byRegion = new Map();
+      leftover.forEach((item) => {
+        const reg = item.regionLabel || "Saved picks";
+        if (!byRegion.has(reg)) byRegion.set(reg, []);
+        byRegion.get(reg).push(item);
+      });
+      byRegion.forEach((items, reg) => {
+        groups.push({
+          id: `sel_picks_${reg.toLowerCase().replace(/[^a-z0-9]+/g, "_")}`,
+          title: reg,
+          badge: "Ticked picks",
+          meta: `${items.length} saved place${items.length === 1 ? "" : "s"}`,
+          location: reg,
+          image: items.find((i) => i.photoUrl)?.photoUrl || "",
+          googleMapsURI: items[0]?.googleMapsURI || "",
+          branches: { stops: [], food: [], stays: [], picks: items }
+        });
+      });
+    }
+
+    return groups;
+  }, [routeStops, isCustomMode, customJourney, customPlanItems, selectedIds]);
+
+  const isSelectedPlaneMode = Boolean(showSelectedTree && selectedLocationGroups.length > 0);
+
+  // Unified normalized stop list for Selected Tree, Active Worldwide Destination, OR default Maharashtra
   const activeStops = useMemo(() => {
+    if (isSelectedPlaneMode) {
+      return selectedLocationGroups.map((g, idx) => ({
+        mode: g.defaultStopId ? "selected-mh" : "selected-world",
+        id: g.id,
+        order: idx + 1,
+        name: g.title,
+        shortName: g.title.split(",")[0].slice(0, 18),
+        location: g.location || g.meta,
+        era: g.badge,
+        badge: `Stop ${idx + 1}`,
+        brief: g.brief || g.meta,
+        significance: g.defaultStopId
+          ? g.significance
+          : "Connected branch tree synced directly from your selected route & planner picks.",
+        image: g.image || "",
+        imageAlt: g.imageAlt || g.title,
+        attribution: g.attribution || "",
+        attributionUrl: g.attributionUrl || "",
+        googleMapsURI: g.googleMapsURI || "",
+        defaultStopId: g.defaultStopId || null,
+        branches: g.branches || null,
+        destId: g.defaultStopId || null,
+        dynamicBranches: g.defaultStopId
+          ? null
+          : buildDynamicBranches({
+              target: { name: g.title, lat: g.lat, lng: g.lng },
+              stops: g.branches?.stops || [],
+              food: g.branches?.food || [],
+              stays: g.branches?.stays || []
+            })
+      }));
+    }
+
     if (!isCustomMode) {
       return JOURNEY_STOPS.map((s) => ({
         mode: "default",
@@ -184,7 +391,13 @@ const FlightRoute = memo(function FlightRoute({
       attribution: main.attribution || stops[0]?.attribution || "",
       attributionUrl: main.attributionUrl || stops[0]?.attributionUrl || "",
       googleMapsURI: main.googleMapsURI,
-      branches: { stops: stops.slice(0, 3), food: food.slice(0, 3), stays: stays.slice(0, 3) }
+      branches: { stops: stops.slice(0, 3), food: food.slice(0, 3), stays: stays.slice(0, 3) },
+      dynamicBranches: buildDynamicBranches({
+        target: main,
+        stops,
+        food,
+        stays
+      })
     };
 
     const subStops = stops.slice(0, 5).map((p, idx) => ({
@@ -195,7 +408,7 @@ const FlightRoute = memo(function FlightRoute({
       shortName: p.name.split(",")[0].slice(0, 18),
       location: p.address || main.name,
       era:
-        p.rating !== null
+        typeof p.rating === "number"
           ? `★ ${p.rating.toFixed(1)} (${(p.ratingCount || 0).toLocaleString()})`
           : p.source === "wikipedia"
             ? "Wikipedia landmark"
@@ -210,11 +423,18 @@ const FlightRoute = memo(function FlightRoute({
       attribution: p.attribution || "",
       attributionUrl: p.attributionUrl || "",
       googleMapsURI: p.googleMapsURI,
-      rawPlace: p
+      rawPlace: p,
+      dynamicBranches: buildDynamicBranches({
+        target: p,
+        stops,
+        food,
+        stays,
+        excludeId: p.id
+      })
     }));
 
     return [mainStop, ...subStops];
-  }, [isCustomMode, customJourney]);
+  }, [isSelectedPlaneMode, selectedLocationGroups, isCustomMode, customJourney]);
 
   const updatePlaneFromScroll = useCallback(() => {
     const section = sectionRef.current;
@@ -390,7 +610,7 @@ const FlightRoute = memo(function FlightRoute({
     setActiveIdx(0);
     const id = window.requestAnimationFrame(computeGeometry);
     return () => window.cancelAnimationFrame(id);
-  }, [activeStops.length, isCustomMode, computeGeometry]);
+  }, [activeStops.length, isCustomMode, isSelectedPlaneMode, computeGeometry]);
 
   useEffect(() => {
     let ticking = false;
@@ -471,17 +691,30 @@ const FlightRoute = memo(function FlightRoute({
           <div className="section-head">
             <div>
               <h2 id="flight-heading">
-                {isCustomMode
-                  ? `Follow the Journey — ${customJourney.mainPlace.name}`
-                  : "Follow the Journey — Discover Maharashtra"}
+                {isSelectedPlaneMode
+                  ? `Follow the Journey — Your Selected Tree (${activeStops.length} Stops)`
+                  : isCustomMode
+                    ? `Follow the Journey — ${customJourney.mainPlace.name}`
+                    : "Follow the Journey — Discover Maharashtra"}
               </h2>
               <p>
-                {isCustomMode
-                  ? "The paper plane now flies through the live popular places and Google Maps photos around your selected destination, with connected tree branches for sub-places, food, and stays."
-                  : "Scroll downward to guide the folded paper plane through eight heritage stops from Sangamner to Raigad Fort. Each destination branches out into connected sub-places, food, and stays."}
+                {isSelectedPlaneMode
+                  ? `${origin ? `Starting from ${origin.name}. ` : ""}The folded paper plane flies through every location you selected — 3D Globe stops, active destination, heritage stops, and ticked picks — each with its own connected branch tree.`
+                  : isCustomMode
+                    ? "The paper plane now flies through the live popular places and photos around your selected destination, with connected tree branches for sub-places, food, and stays."
+                    : "Scroll downward to guide the folded paper plane through eight heritage stops from Sangamner to Raigad Fort. Each destination branches out into connected sub-places, food, and stays."}
               </p>
             </div>
             <div className="flight-header-actions">
+              <button
+                className={`btn btn-sm ${isSelectedPlaneMode ? "btn-primary" : "btn-outline"}`}
+                type="button"
+                aria-pressed={isSelectedPlaneMode}
+                onClick={() => onToggleSelectedTree && onToggleSelectedTree((prev) => !prev)}
+              >
+                <Landmark size={15} aria-hidden="true" />
+                {isSelectedPlaneMode ? "Back to trail view" : `Fly selected tree (${selectedLocationGroups.length})`}
+              </button>
               <span className="journey-progress-pill tabular">
                 <Compass size={15} aria-hidden="true" />
                 <span ref={progressPillRef}>0% complete</span>
@@ -494,7 +727,7 @@ const FlightRoute = memo(function FlightRoute({
           </div>
 
           {/* Active Custom Map Mode Banner */}
-          {isCustomMode && (
+          {isCustomMode && !isSelectedPlaneMode && (
             <div className="custom-journey-banner">
               <div>
                 <strong>Synced with your Google Maps selection:</strong> {customJourney.mainPlace.name} ({activeStops.length} live stops)
@@ -564,8 +797,11 @@ const FlightRoute = memo(function FlightRoute({
                 const stateClass = idx === activeIdx ? " is-active is-visited" : idx < activeIdx ? " is-visited" : "";
 
                 const isDefault = stop.mode === "default";
-                const isAdded = isDefault ? selectedIds.includes(stop.id) : stop.rawPlace ? tickedIds.has(stop.id) : false;
-                const isFav = isDefault ? favourites.includes(stop.id) : false;
+                const isSelectedMh = stop.mode === "selected-mh";
+                const isSelectedWorld = stop.mode === "selected-world";
+                const destKey = isSelectedMh ? stop.destId : stop.id;
+                const isAdded = isDefault || isSelectedMh ? selectedIds.includes(destKey) : stop.rawPlace ? tickedIds.has(stop.id) : false;
+                const isFav = isDefault || isSelectedMh ? favourites.includes(destKey) : false;
 
                 return (
                   <li
@@ -590,9 +826,9 @@ const FlightRoute = memo(function FlightRoute({
                       <p className="journey-significance">{stop.significance}</p>
 
                       <div className="stop-actions">
-                        {isDefault ? (
+                        {isDefault || isSelectedMh ? (
                           <>
-                            <Link className="btn btn-primary btn-sm" to={`/destinations/${stop.id}`}>
+                            <Link className="btn btn-primary btn-sm" to={`/destinations/${destKey}`}>
                               Explore Destination
                               <ArrowRight size={14} />
                             </Link>
@@ -600,7 +836,7 @@ const FlightRoute = memo(function FlightRoute({
                               className={`btn btn-outline btn-sm${isAdded ? " is-added" : ""}`}
                               type="button"
                               aria-pressed={isAdded}
-                              onClick={() => onToggleStop(stop.id)}
+                              onClick={() => onToggleStop(destKey)}
                             >
                               {isAdded ? <Check size={14} /> : <Plus size={14} />}
                               {isAdded ? "In journey" : "Add to My Journey"}
@@ -610,7 +846,7 @@ const FlightRoute = memo(function FlightRoute({
                               type="button"
                               aria-pressed={isFav}
                               aria-label={isFav ? `Remove ${stop.name} from saved` : `Save ${stop.name}`}
-                              onClick={() => onToggleFav(stop.id)}
+                              onClick={() => onToggleFav(destKey)}
                             >
                               <Heart size={16} fill={isFav ? "currentColor" : "none"} />
                             </button>
@@ -643,23 +879,34 @@ const FlightRoute = memo(function FlightRoute({
                         )}
                       </div>
 
-                      {/* Tree-Branch Sub-Places connected directly to this main destination */}
-                      {isDefault && <TreeBranchesDefault stopId={stop.id} />}
-                      {stop.mode === "custom-main" && stop.branches && onToggleCustomPlace && (
-                        <div className="tree-branch-cluster">
-                          <TreeBranchesLive
-                            title="Food & Dining Branch"
-                            items={stop.branches.food}
-                            tickedIds={tickedIds}
-                            onToggleCustomPlace={onToggleCustomPlace}
-                          />
-                          <TreeBranchesLive
-                            title="Stays & Lodging Branch"
-                            items={stop.branches.stays}
-                            tickedIds={tickedIds}
-                            onToggleCustomPlace={onToggleCustomPlace}
-                          />
-                        </div>
+                      {/* Dynamic Connected Branches tree (Sub-place · Food · Stay) for every stop */}
+                      {(isDefault || isSelectedMh) && (
+                        <BranchTree
+                          ariaLabel="Connected sub-places"
+                          items={STOP_BRANCHES[stop.defaultStopId || stop.id] || []}
+                        />
+                      )}
+                      {!isDefault && !isSelectedMh && stop.dynamicBranches && (
+                        <BranchTree
+                          ariaLabel="Connected sub-places"
+                          items={stop.dynamicBranches}
+                          tickedIds={tickedIds}
+                          onToggleCustomPlace={onToggleCustomPlace}
+                        />
+                      )}
+                      {isSelectedWorld && stop.branches?.picks?.length > 0 && onToggleCustomPlace && (
+                        <BranchTree
+                          title="Your Ticked Picks"
+                          items={stop.branches.picks.map((p) => ({
+                            kind: p.type,
+                            title: p.name,
+                            note: p.source === "wikipedia" ? "Wikipedia landmark" : "Google Maps",
+                            place: p,
+                            href: p.googleMapsURI
+                          }))}
+                          tickedIds={tickedIds}
+                          onToggleCustomPlace={onToggleCustomPlace}
+                        />
                       )}
                     </div>
 

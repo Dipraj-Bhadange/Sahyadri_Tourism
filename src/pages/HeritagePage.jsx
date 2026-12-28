@@ -1,3 +1,11 @@
+/**
+ * Heritage & culture page ("/heritage").
+ * What it does: presents alternating editorial chapters covering history,
+ *   architecture, festivals, crafts, and cuisine for either the active global
+ *   destination or Maharashtra by default (with a toggle back to Maharashtra).
+ * How to change: edit default Maharashtra stories in HERITAGE_STORIES inside
+ *   src/data/heritageData.js; live world chapters come from src/services/worldPlacesApi.js.
+ */
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { ArrowRight, ExternalLink, Globe, RotateCcw } from "lucide-react";

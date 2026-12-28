@@ -4,13 +4,7 @@ import { APIProvider } from "@vis.gl/react-google-maps";
 import { Globe, Map as MapIcon } from "lucide-react";
 import MapsApiKeySetup from "../components/map/MapsApiKeySetup.jsx";
 import GoogleMapWorkspace from "../components/map/GoogleMapWorkspace.jsx";
-import {
-  fetchHeroPhoto,
-  fetchNearbyLandmarksWiki,
-  fetchPlaceSummary,
-  fetchTopCountryPlacesWiki,
-  fetchWorldHeritageStories
-} from "../services/worldPlacesApi.js";
+import { buildDestinationJourney } from "../services/geocodingApi.js";
 
 // Lazy-load 3D globe chunk only when user switches to the 3D Globe tab
 const GlobeView = lazy(() => import("../components/GlobeView.jsx"));
@@ -18,8 +12,11 @@ const GlobeView = lazy(() => import("../components/GlobeView.jsx"));
 const SESSION_KEY_STORAGE = "sahyadri_demo_maps_key";
 
 /**
- * Unified Explore Map & 3D World Globe page.
- * Both tabs share live state with Travel Planner, How to Reach, and Budget Optimizer.
+ * Unified Explore Map & 3D World Globe page ("/map").
+ * What it does: toggles between the lazy-loaded 3D World Globe and Google Maps
+ *   workspace, syncing picked places with Travel Planner, How to Reach, and Budget.
+ * How to use: rendered by App.jsx at "/map" with shared state from useTripState.
+ * How to change: change default landing tab in `useState(envKey ? "map" : "globe")`.
  */
 export default function MapExplorerPage({
   customPlanItems,
@@ -74,73 +71,8 @@ export default function MapExplorerPage({
     if (!hub || typeof onSetCustomJourney !== "function") return;
     setSwitchingPlace(true);
     try {
-      const isCountryHub = String(hub.id || "").startsWith("country_");
-      const [mainSummary, heroPhoto, heritageStories, primaryStops] = await Promise.all([
-        fetchPlaceSummary(hub.name),
-        fetchHeroPhoto(hub.name),
-        fetchWorldHeritageStories(hub.name),
-        isCountryHub
-          ? fetchTopCountryPlacesWiki(hub.name, 6)
-          : fetchNearbyLandmarksWiki(hub.lat, hub.lng, hub.name, 8)
-      ]);
-
-      // Enrich sparse city results with photographed country landmarks
-      const wikiStops =
-        primaryStops.length >= 3
-          ? primaryStops
-          : [
-              ...primaryStops,
-              ...(await fetchTopCountryPlacesWiki(hub.country && hub.country !== "Custom Coordinate" ? hub.country : hub.name, 6))
-            ]
-              .filter((item, i, arr) => arr.findIndex((x) => x.id === item.id) === i)
-              .slice(0, 6);
-
-      const bestPhoto = heroPhoto?.photoUrl ? heroPhoto : mainSummary;
-      const stopsWithPhotos =
-        wikiStops.length > 0
-          ? wikiStops
-          : await Promise.all(
-              routeStops.map(async (s, idx) => {
-                const ph = await fetchHeroPhoto(s.name);
-                return {
-                  id: `globe_${s.id}`,
-                  type: "stop",
-                  name: s.name,
-                  address: s.tag || s.country,
-                  rating: null,
-                  ratingCount: null,
-                  lat: s.lat,
-                  lng: s.lng,
-                  photoUrl: ph?.photoUrl || null,
-                  attribution: ph?.attribution || "",
-                  attributionUrl: ph?.attributionUrl || "",
-                  googleMapsURI: `https://www.google.com/maps/search/?api=1&query=${s.lat.toFixed(5)},${s.lng.toFixed(5)}`,
-                  regionLabel: s.name,
-                  source: "globe",
-                  order: idx + 1
-                };
-              })
-            );
-
-      onSetCustomJourney({
-        mainPlace: {
-          name: hub.name,
-          description: mainSummary.description || hub.tag || "Selected destination",
-          overview: mainSummary.extract || `Explore heritage, culture, and routes for ${hub.name}.`,
-          sourceUrl: mainSummary.sourceUrl || "",
-          lat: hub.lat,
-          lng: hub.lng,
-          photoUrl: bestPhoto.photoUrl || null,
-          attribution: bestPhoto.attribution || "",
-          attributionUrl: bestPhoto.attributionUrl || mainSummary.sourceUrl || "",
-          googleMapsURI: `https://www.google.com/maps/search/?api=1&query=${hub.lat.toFixed(5)},${hub.lng.toFixed(5)}`
-        },
-        stops: stopsWithPhotos,
-        food: [],
-        stays: [],
-        heritageStories: heritageStories || [],
-        updatedAt: Date.now()
-      });
+      const journey = await buildDestinationJourney(hub, routeStops);
+      onSetCustomJourney(journey);
       navigate("/");
     } finally {
       setSwitchingPlace(false);

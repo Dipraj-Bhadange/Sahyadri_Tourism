@@ -1,3 +1,11 @@
+/**
+ * Destinations explorer page ("/destinations").
+ * What it does: displays either live nearby places/food/stays for the active
+ *   world destination OR the filterable/sortable Maharashtra archive with Grid
+ *   and List views, search, category/region filters, favourites, and planner ticks.
+ * How to change: edit filter tabs in LIVE_TABS below, or add/edit default
+ *   places, categories, and regions in src/data/heritageData.js.
+ */
 import { useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import {
@@ -273,7 +281,7 @@ export default function DestinationsPage({
                             {placeName.split(",")[0]}
                           </span>
                           <span className="tabular">
-                            {item.rating !== null
+                            {typeof item.rating === "number"
                               ? `★ ${item.rating.toFixed(1)}`
                               : item.source === "wikipedia"
                                 ? "Wikipedia"

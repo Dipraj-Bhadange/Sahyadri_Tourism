@@ -1,3 +1,9 @@
+/**
+ * Global site footer.
+ * What it does: renders brand summary, Discover/Plan links, and project credits.
+ * How to change: edit footer links, tagline, or participant/competition credits
+ *   directly in the JSX below.
+ */
 import { Link } from "react-router-dom";
 import { PlaneIcon } from "./Icons.jsx";
 
@@ -28,7 +34,7 @@ export default function Footer() {
               <li><Link to="/map">Explore Map &amp; 3D Globe</Link></li>
               <li><Link to="/heritage">Heritage &amp; Culture</Link></li>
               <li><Link to="/favourites">Saved Places</Link></li>
-              <li><a href="#follow-the-journey">Follow the Journey</a></li>
+              <li><Link to="/#follow-the-journey">Follow the Journey</Link></li>
             </ul>
           </div>
 

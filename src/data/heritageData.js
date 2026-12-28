@@ -3,6 +3,12 @@
    Single source of truth for destinations, journey stops, heritage stories,
    categories, regions, and honest visitor guidance.
    No fabricated live schedules, entry fees, or customer reviews.
+
+   HOW TO CUSTOMIZE:
+   - Add a destination: copy an object inside DESTINATIONS with a unique `id`.
+   - Edit paper-plane stops / sub-branches: update JOURNEY_STOPS & STOP_BRANCHES.
+   - Update Heritage chapters, seasons, guides, or FAQs: edit HERITAGE_STORIES,
+     SEASONS, VISITOR_GUIDES, or FAQS below. Put local images in public/assets/.
    ========================================================================== */
 
 export const CATEGORIES = [

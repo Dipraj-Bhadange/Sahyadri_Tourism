@@ -1,3 +1,11 @@
+/**
+ * Travel Planner & Budget Intelligence page ("/planner").
+ * What it does: builds multi-stop itineraries with dates, notes, reordering,
+ *   save/reopen via localStorage, live weather, "How to Reach" transport comparison,
+ *   trip budget optimizer (tier/currency/travelers), copy summary, and print/PDF.
+ * How to change: adjust budget tiers, currencies, daily costs, or transport rules
+ *   in src/utils/travelIntelligence.js; change global hub presets in GLOBAL_HUBS.
+ */
 import { useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import {

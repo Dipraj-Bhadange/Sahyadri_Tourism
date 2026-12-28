@@ -1,3 +1,8 @@
+/**
+ * Floating back-to-top button.
+ * What it does: appears after scrolling past 560px and smoothly returns to top.
+ * How to change: adjust the 560px threshold inside useEffect or styling in styles.css.
+ */
 import { useEffect, useState } from "react";
 import { ArrowUp } from "lucide-react";
 

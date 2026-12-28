@@ -1,6 +1,11 @@
 /* ==========================================================================
    Sahyadri — Tourism & Local Heritage Design System
    Palette synthesized from warm Indian Culture
+
+   HOW TO CUSTOMIZE:
+   - Change brand colors, backgrounds, or shadows: edit CSS variables in :root.
+   - Fonts & typography scale: update --font-display / --font-body in :root.
+   - Layout, page, Globe, FlightRoute, Planner & mobile rules follow below.
    ========================================================================== */
 
 :root {
@@ -4770,4 +4775,246 @@ dialog.search-modal {
 .dest-card-media .journey-media-fallback {
   aspect-ratio: 4 / 3;
   min-height: 180px;
+}
+
+/* ==========================================================================
+   Comprehensive Mobile Visual Polish (390px – 1024px)
+   Fixes Hero alignment, Follow the Journey plane/HUD overlap, Google Map
+   horizontal overflow, Destinations filter sizing, and Planner button wrapping.
+   ========================================================================== */
+.featured-compact img,
+.heritage-editorial-tile img,
+.dest-card-media img,
+.gem-item img {
+  background: var(--bg-sand);
+}
+
+@media (max-width: 1024px) {
+  .hero-preview-card,
+  .hero-pin-card {
+    width: 100%;
+    max-width: 540px;
+  }
+
+  .hero-pin-card {
+    grid-template-columns: minmax(0, 1fr) 118px;
+  }
+}
+
+@media (max-width: 640px) {
+  /* Hero: crisp single-row facts, aligned cards, readable pill contrast */
+  .hero-facts {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 10px;
+    max-width: 100%;
+    width: 100%;
+  }
+
+  .hero-fact {
+    padding-right: 10px;
+  }
+
+  .hero-fact:last-child {
+    padding-right: 0;
+  }
+
+  .hero-fact strong {
+    font-size: 1.25rem;
+  }
+
+  .hero-fact span {
+    font-size: 0.74rem;
+    line-height: 1.25;
+  }
+
+  .hero-preview-note {
+    padding: 4px 10px;
+    border-radius: var(--radius-pill);
+    background: rgba(17, 15, 13, 0.72);
+    color: #ffffff;
+  }
+
+  .hero-preview-card,
+  .hero-pin-card,
+  .hero-summary-bar {
+    max-width: 100%;
+  }
+
+  /* Global floating controls: prevent Back-to-Top & HUD collision */
+  .back-to-top {
+    width: 38px;
+    height: 38px;
+    right: 12px;
+    bottom: 14px;
+    z-index: 52;
+  }
+
+  .site-footer {
+    padding-bottom: 68px;
+  }
+
+  .flight-hud {
+    left: 12px;
+    right: 58px;
+    bottom: 14px;
+    width: auto;
+    max-width: calc(100vw - 70px);
+    transform: translateY(18px);
+    padding: 7px 10px;
+    gap: 8px;
+    justify-content: space-between;
+  }
+
+  .flight-hud.is-visible {
+    transform: translateY(0);
+  }
+
+  .flight-hud-text {
+    min-width: 0;
+    flex: 1;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: 0.78rem;
+  }
+
+  /* Follow the Journey: remove duplicate overlapping Stop N pill on narrow rail */
+  .stop-distance-label {
+    display: none;
+  }
+
+  .journey-editorial-row {
+    grid-template-columns: 34px minmax(0, 1fr);
+    gap: 10px 10px;
+  }
+
+  .tree-branch-node {
+    padding: 8px 10px;
+    gap: 8px;
+  }
+
+  .tree-branch-copy strong {
+    font-size: 0.86rem;
+    line-height: 1.3;
+  }
+
+  .journey-complete-card {
+    padding: 20px 18px;
+  }
+
+  /* TwilightStory: vertical breathing room under sticky header */
+  .twilight-feature {
+    min-height: 400px;
+    padding: 36px 0;
+  }
+
+  /* Featured compact fallback matches stacked full-width image */
+  .featured-compact .journey-media-fallback {
+    width: 100%;
+    height: 180px;
+  }
+
+  /* Explore Map & 3D Globe: zero overflow, clean legend & 2×2 action grid */
+  .map-explorer-grid,
+  .map-canvas-panel,
+  .map-frame {
+    min-width: 0;
+    max-width: 100%;
+    overflow: hidden;
+  }
+
+  .map-results-head {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 12px;
+  }
+
+  .map-head-btns {
+    width: 100%;
+  }
+
+  .map-head-btns .btn {
+    flex: 1 1 auto;
+    justify-content: center;
+    white-space: nowrap;
+  }
+
+  .globe-legend {
+    flex-wrap: nowrap;
+    justify-content: center;
+    gap: 8px;
+    padding: 7px 10px;
+    font-size: 0.68rem;
+    white-space: nowrap;
+    overflow: hidden;
+  }
+
+  .globe-legend-tip {
+    display: none !important;
+  }
+
+  .globe-selected-card .stop-actions {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+
+  .globe-selected-card .stop-actions .btn {
+    justify-content: center;
+    width: 100%;
+    white-space: nowrap;
+  }
+
+  /* Destinations: crisp compact view-toggle and centered select height */
+  .view-toggle {
+    width: fit-content;
+  }
+
+  .filter-select {
+    height: 44px;
+    min-height: 44px;
+    padding: 0 12px;
+    line-height: 42px;
+  }
+
+  /* Travel Planner: prevent vertical character-wrapping on buttons */
+  .planner-stop-list-head {
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 12px;
+  }
+
+  .planner-stop-list-head h2 {
+    flex: 1 1 200px;
+    min-width: 0;
+  }
+
+  .planner-stop-list-head .btn,
+  .add-stop-row .btn,
+  .itinerary-actions .btn {
+    white-space: nowrap;
+    flex-shrink: 0;
+  }
+
+  .add-stop-row {
+    align-items: center;
+    gap: 10px;
+  }
+
+  .add-stop-row > div {
+    min-width: 0;
+  }
+
+  .segmented {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .segmented button {
+    padding: 8px 6px;
+    font-size: 0.78rem;
+    line-height: 1.2;
+    text-align: center;
+  }
 }

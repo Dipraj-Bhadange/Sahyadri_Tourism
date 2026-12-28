@@ -1,6 +1,9 @@
 /* ==========================================================================
    Safe localStorage JSON helpers
-   Prevents crashes in private browsing or when storage quota is reached.
+   What it does: wraps localStorage read/write/remove in try/catch so private
+     browsing or full storage quotas never crash the app.
+   How to use: readStorage(key, fallback), writeStorage(key, value), removeStorage(key).
+   How to change: add new storage keys in src/hooks/useTripState.js (KEYS).
    ========================================================================== */
 
 export function readStorage(key, fallback) {

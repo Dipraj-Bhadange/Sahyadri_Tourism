@@ -1,6 +1,9 @@
 /* ==========================================================================
-   Live Weather & Local Time Service (Open-Meteo)
-   Free, zero API key, CORS-enabled, cached in sessionStorage for 15 minutes.
+   Live Weather & Local Time Service (Open-Meteo — free, no API key needed)
+   What it does: fetches current °C, humidity, wind, sky condition, and local
+     clock time for any lat/lng, cached in sessionStorage for 15 minutes.
+   How to use: const w = await fetchLiveWeather(lat, lng); (returns null offline).
+   How to change: adjust the 15 * 60 * 1000 cache window or WMO_LABELS text below.
    ========================================================================== */
 
 import { dedupe, readSessionCache, writeSessionCache } from "./wikiClient.js";

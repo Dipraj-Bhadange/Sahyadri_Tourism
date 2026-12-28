@@ -1,3 +1,12 @@
+/**
+ * Landing page ("/").
+ * What it does: renders the editorial hero (default Maharashtra or active global
+ *   destination), quick weather chip, featured stories, the scroll-driven
+ *   <FlightRoute /> paper-plane journey, <TwilightStory />, and food/stays preview.
+ * How to change: edit the default hero headline/copy/photo inside the hero block,
+ *   or update Maharashtra destinations & stories in src/data/heritageData.js.
+ */
+import { useState } from "react";
 import { Link } from "react-router-dom";
 import {
   ArrowRight,
@@ -26,11 +35,14 @@ export default function HomePage({
   favourites,
   customJourney,
   customPlanItems,
+  origin = null,
+  routeStops = [],
   onToggleStop,
   onToggleFav,
   onToggleCustomPlace,
   onClearCustomJourney
 }) {
+  const [showSelectedTree, setShowSelectedTree] = useState(false);
   const isCustom = Boolean(customJourney && customJourney.mainPlace);
   const activeName = isCustom ? customJourney.mainPlace.name : "Sangamner & Maharashtra";
   const shortName = isCustom ? activeName.split(",")[0].trim() : "Sangamner";
@@ -235,7 +247,19 @@ export default function HomePage({
           </p>
         </div>
 
-        <a className="hero-launch" href="#follow-the-journey">
+        <a
+          className="hero-launch"
+          href="#/#follow-the-journey"
+          onClick={(e) => {
+            e.preventDefault();
+            setShowSelectedTree(true);
+            const target = document.getElementById("follow-the-journey");
+            if (target) {
+              const reduced = window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches;
+              target.scrollIntoView({ behavior: reduced ? "auto" : "smooth", block: "start" });
+            }
+          }}
+        >
           <PlaneIcon size={16} />
           Follow the Journey
         </a>
@@ -450,6 +474,10 @@ export default function HomePage({
         favourites={favourites}
         customJourney={customJourney}
         customPlanItems={customPlanItems}
+        origin={origin}
+        routeStops={routeStops}
+        showSelectedTree={showSelectedTree}
+        onToggleSelectedTree={setShowSelectedTree}
         onToggleStop={onToggleStop}
         onToggleFav={onToggleFav}
         onToggleCustomPlace={onToggleCustomPlace}
@@ -498,8 +526,8 @@ export default function HomePage({
         </div>
       </section>
 
-      {/* 5. Approved Twilight Feature Band (kept intact on default; links cleanly) */}
-      <TwilightStory />
+      {/* 5. Dynamic Spotlight Feature Band (Mukunda default on Maharashtra; live destination story worldwide) */}
+      <TwilightStory customJourney={customJourney} />
 
       {/* 6. Food & Stays Snapshot (Dynamic when worldwide!) OR Hidden Gems (default) */}
       <section className="section" aria-labelledby="gems-heading">
@@ -522,6 +550,17 @@ export default function HomePage({
           </div>
 
           {isCustom ? (
+            customFood.length === 0 && customStays.length === 0 ? (
+              <div className="empty-state" style={{ padding: "24px 20px" }}>
+                <p style={{ marginBottom: 12 }}>
+                  No live dining or stays loaded for <strong>{shortName}</strong> yet. Open Google Map on Explore Map to browse restaurants and lodging nearby.
+                </p>
+                <Link className="btn btn-primary btn-sm" to="/map">
+                  <Globe size={14} />
+                  Browse food &amp; stays on map
+                </Link>
+              </div>
+            ) : (
             <div className="gems-strip">
               {[...customFood.slice(0, 2), ...customStays.slice(0, 1)].map((item) => {
                 const isFood = item.type === "food";
@@ -557,6 +596,7 @@ export default function HomePage({
                 );
               })}
             </div>
+            )
           ) : (
             <div className="gems-strip">
               {hiddenGems.map((gem) => (

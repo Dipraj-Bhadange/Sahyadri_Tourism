@@ -1,3 +1,10 @@
+/**
+ * App shell & route table.
+ * What it does: wires HashRouter routes, lazy-loaded pages, global trip state
+ *   (via useTripState), keyboard Ctrl+K search, Navbar, Footer, and BackToTop.
+ * How to change: add/rename pages inside <Routes> below, or tweak default
+ *   persistence/journey handlers in src/hooks/useTripState.js.
+ */
 import { lazy, Suspense, useCallback, useEffect, useState } from "react";
 import { HashRouter, Navigate, Route, Routes, useLocation } from "react-router-dom";
 import Navbar from "./components/Navbar.jsx";
@@ -63,7 +70,19 @@ function AppShell() {
   return (
     <>
       <ScrollToTop />
-      <a className="skip-link" href="#main">
+      <a
+        className="skip-link"
+        href="#main"
+        onClick={(e) => {
+          e.preventDefault();
+          const main = document.getElementById("main");
+          if (main) {
+            main.setAttribute("tabindex", "-1");
+            main.focus();
+            main.scrollIntoView({ behavior: "auto", block: "start" });
+          }
+        }}
+      >
         Skip to main content
       </a>
       <Navbar
@@ -82,6 +101,8 @@ function AppShell() {
                   favourites={trip.favourites}
                   customJourney={trip.customJourney}
                   customPlanItems={trip.customPlanItems}
+                  origin={trip.origin}
+                  routeStops={trip.routeStops}
                   onToggleStop={trip.toggleStop}
                   onToggleFav={trip.toggleFav}
                   onToggleCustomPlace={trip.toggleCustomPlace}
@@ -199,7 +220,13 @@ function AppShell() {
       <Footer />
       {searchOpen && (
         <Suspense fallback={null}>
-          <SearchOverlay open={searchOpen} onClose={closeSearch} />
+          <SearchOverlay
+            open={searchOpen}
+            onClose={closeSearch}
+            customJourney={trip.customJourney}
+            onSelectHub={trip.setSelectedHub}
+            onSetCustomJourney={trip.setCustomJourney}
+          />
         </Suspense>
       )}
       <BackToTop />

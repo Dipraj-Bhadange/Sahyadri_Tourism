@@ -1,3 +1,10 @@
+/**
+ * Top navigation bar & mobile drawer.
+ * What it does: shows brand mark, page links, active place indicator, Ctrl+K
+ *   search trigger, favourites badge, and responsive slide-out menu on mobile.
+ * How to change: add/rename navigation links in the JSX below (keep matching
+ *   routes in src/App.jsx). Adjust sticky scroll threshold (48px) in useEffect.
+ */
 import { useEffect, useState } from "react";
 import { NavLink, Link, useLocation } from "react-router-dom";
 import { Globe, Heart, Menu, Search, X } from "lucide-react";
