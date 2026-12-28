@@ -82,7 +82,6 @@ The development server is available at `http://localhost:5173` by default.
 npm run dev      # Start the development server
 npm run build    # Create a production build in dist/
 npm run preview  # Preview the production build locally
-npm run lint     # Run configured lint checks
 ```
 
 ## Google Maps Configuration
