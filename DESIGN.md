@@ -1,157 +1,118 @@
-# SAHYADRI Design Specification
+# DESIGN.md — SAHYADRI (Discover Beyond Destinations)
 
-**Product:** SAHYADRI — Discover Beyond Destinations
+Design contract, visual tokens, interaction choreography, and quality guardrails for **SAHYADRI — Discover Beyond Destinations**.
 
-This document defines the visual system, interaction principles, accessibility requirements, and content standards for the SAHYADRI tourism platform. It applies to existing screens and future implementation work.
+---
 
-## 1. Product Context
+## 1. Product Context & Surface Modes
 
-**Competition:** AI-Powered Web Design & Prompt Engineering Challenge — Technofest 2026–27
+- **Event:** AI-Powered Web Design & Prompt Engineering Challenge — Technofest 2026–27
+- **Institution:** Sangamner Nagarpalika Arts, D. J. Malpani Commerce and B. N. Sarda Science College (Empowered Autonomous), Sangamner, Dist. Ahilyanagar – 422 605 (MS)
+- **Topic:** Tourism and Local Heritage, expanded into a dynamic global travel discovery platform that opens on **Sangamner, Ahilyanagar, and Maharashtra** by default.
+- **Audience:** Domestic and international travelers, students, developers, and competition judges reviewing visual craft, real interactivity, and engineering honesty.
 
-**Institution:** Sangamner Nagarpalika Arts, D. J. Malpani Commerce and B. N. Sarda Science College (Empowered Autonomous), Sangamner, Ahilyanagar, Maharashtra 422 605.
-
-**Primary audience:** Travelers, students, educators, local heritage researchers, and competition reviewers.
-
-**Primary default:** Sangamner, Ahilyanagar district, and Maharashtra.
-
-**Extended scope:** Worldwide destination discovery while preserving Maharashtra as the default experience.
-
-## 2. Experience Modes
-
-| Surface | Mode | Visual Register | Interaction Depth |
+| Surface | Design Mode | Register | Interaction Depth |
 | --- | --- | --- | --- |
-| Home, Heritage, and Twilight Story | Editorial experience | Expressive travel publication | Scrolling narratives, imagery, and live destination transitions |
-| Destinations, Detail, and Favourites | Browse and operate | Calm, structured utility | Search, filtering, sorting, galleries, and persistence |
-| Globe and Map | Explore and operate | Spatial discovery | Globe navigation, place search, and itinerary selection |
-| Planner and Visitor Info | Operate | Structured clarity | Itinerary editing, estimates, weather, and checklists |
+| Home (`/`), Heritage (`/heritage`), Twilight Story | **Persuade + Experience** | R3 Expressive (editorial travel publication) | Scroll-driven paper plane, live destination switching, lazy-loaded storytelling bands |
+| Destinations (`/destinations`), Detail (`/destinations/:id`), Favourites (`/favourites`) | **Read + Operate** | R2 Calm Utility | Search, filters, sorting, Grid/List toggle, gallery switcher, persistent favourites |
+| Explore Map & 3D Globe (`/map`) | **Operate + Experience** | R3 Spatial | Interactive 177-country 3D globe, animated route arcs, Google Maps + Places API (New) checklist |
+| Travel Planner (`/planner`), Visitor Info (`/visitor-info`) | **Operate** | R2 Structured Clarity | Multi-stop builder, reordering, 7-mode transport comparison, budget optimizer, live weather, packing checklist, Copy/Print export |
 
-## 3. Visual Direction
+---
 
-The interface uses a restrained editorial travel style rather than a generic agency or SaaS layout.
+## 2. Visual Direction & Anti-Slop Principles
 
-### Core Principles
+SAHYADRI borrows the restraint of modern editorial travel publications rather than generic SaaS templates or travel-agency card walls.
 
-- Favor intentional asymmetry, editorial photography, strong typography, and generous whitespace.
-- Use a warm terracotta accent with a cool limestone canvas and charcoal text.
-- Keep surfaces solid, crisp, and structurally clear.
-- Use restrained depth: subtle borders and modest offset shadows.
-- Prioritize recognizable destination content and real interaction over decorative motion.
-- Avoid gradient text, neon effects, excessive glassmorphism, repeated card grids, fake statistics, fake reviews, and decorative emoji.
+### Reference Synthesis
+- **Split-screen atmospheric hero:** High-resolution monument photography paired with a high-contrast slate scrim (`--sky-scrim` / `--sky-scrim-deep`), crisp white headline typography, live weather chip, concise fact trio, and a clear primary CTA (`Follow the Journey`).
+- **Warm sandstone accent on cool limestone ground:** Cool gallery limestone (`#f4f6f8`) lets warm terracotta (`#a8432a`), ochre gold (`#e6b44c`), and heritage photography carry visual warmth without muddy beige saturation.
+- **Intimate twilight editorial band:** Deep charcoal-umber photography (`#161412`) anchors the **Mukundgarh Haveli** spotlight (or the active worldwide story) with legible light typography.
 
-### Signature Treatments
+### Anti-Slop Refusals Enforced
+- **No fabricated metrics or fake reviews:** Replaced marketing fluff with real geographic context, elevations, distances, and clearly labeled **sample estimates**.
+- **No eyebrow/kicker labels** stacked above headings.
+- **No gradient text, neon glows, or glassmorphic card overload.** Surfaces rely on solid tones, crisp `1px` borders, and subtle offset elevation shadows.
+- **No one-sided accent stripes** on rounded boxes.
+- **No emoji icons:** Consistent `lucide-react` stroke icons paired with custom authored SVG paper-plane marks (`src/components/Icons.jsx`, `public/favicon.svg`).
+- **No empty or broken card holes:** Shared `<SmartPlaceImage />` resolves and recovers missing photos across every destination and stop using throttled Wikimedia queries.
 
-- Atmospheric photographic heroes with a controlled contrast scrim.
-- A warm terracotta accent on a cool limestone background.
-- A dark charcoal-umber twilight feature for evening heritage stories.
-- A custom, minimal SVG paper-plane motif for journey navigation.
-- Lucide icons for interface actions and Lucide-compatible SVG marks for brand graphics.
+---
 
-## 4. Design Tokens
+## 3. Design Tokens (`src/styles.css` `:root`)
 
-Design tokens are maintained in `src/styles.css` under `:root`.
+All colors, typography, radii, and elevation values live in CSS custom properties inside `src/styles.css` so themes and surfaces stay consistent.
 
 ### Color Palette
 
 | Role | Token | Value | Usage |
 | --- | --- | --- | --- |
-| Page background | `--bg-page` | `#f4f6f8` | Primary page canvas |
-| Secondary band | `--bg-sand` | `#e9eef2` | Alternating sections and track surfaces |
-| Card surface | `--bg-card` | `#ffffff` | Panels, inputs, and cards |
-| Dark surface | `--bg-ink` | `#161412` | Dark editorial bands and footer |
-| Primary text | `--ink` | `#171b20` | Headings and body text |
-| Muted text | `--ink-muted` | `#4b5560` | Captions and metadata |
-| Brand accent | `--accent` | `#a8432a` | Primary actions and active states |
-| Accent hover | `--accent-hover` | `#87321d` | Hover and pressed states |
-| Heritage gold | `--gold` | `#e6b44c` | Highlight color on dark photography |
-| Border | `--border` | `#d5dde4` | Structural dividers |
-| Strong border | `--border-strong` | `#b6c2cd` | Emphasis and active controls |
+| Page background | `--bg-page` | `#f4f6f8` | Primary limestone canvas |
+| Band background | `--bg-sand` | `#e9eef2` | Secondary alternating sections & scroll track |
+| Card surface | `--bg-card` | `#ffffff` | Elevated cards, inputs, panels, navbar |
+| Dark feature surface | `--bg-ink` / `--bg-ink-soft` | `#161412` / `#221d19` | Footer, twilight spotlight, dark fallbacks |
+| Primary ink | `--ink` | `#171b20` | Headings and body text |
+| Muted ink | `--ink-muted` | `#4b5560` | Captions, metadata, secondary descriptions |
+| On-dark ink | `--ink-on-dark` / `--ink-on-dark-muted` | `#f7f9fa` / `#d5dce3` | Legible copy over hero scrims & footer |
+| Primary brand accent | `--accent` / `--accent-hover` | `#a8432a` / `#87321d` | Primary CTAs, active route ink, focus ring, favicon |
+| Accent tint | `--accent-tint` | `#f8ebe7` | Subtle active chips and selected state fills |
+| Heritage gold | `--gold` / `--gold-hover` | `#e6b44c` / `#d19e36` | Secondary highlight on dark photographic bands |
+| Hero scrim | `--sky-scrim` / `--sky-scrim-deep` | `rgba(28, 52, 72, 0.42)` / `rgba(22, 39, 54, 0.56)` | Guarantees AA+ contrast across bright skies |
+| Borders | `--border` / `--border-strong` | `#d5dde4` / `#b6c2cd` | `1px` crisp structural dividers |
 
 ### Typography
 
-| Role | Token | Font Stack |
-| --- | --- | --- |
-| Display and headings | `--font-display` | `"Newsreader", Georgia, "Times New Roman", serif` |
-| Body and interface | `--font-body` | `"Source Sans 3", system-ui, sans-serif` |
+| Role | Token | Font Stack | Notes |
+| --- | --- | --- | --- |
+| Display / Headings | `--font-display` | `"Newsreader", Georgia, "Times New Roman", serif` | Optical travel serif (`500`, `600`, `700`) loaded via Google Fonts with graceful fallback |
+| Body / UI | `--font-body` | `"Source Sans 3", system-ui, -apple-system, BlinkMacSystemFont, sans-serif` | Crisp humanist sans (`400`, `500`, `600`, `700`) |
+| Numeric alignment | `.tabular` | `font-variant-numeric: tabular-nums` | Applied to distances, elevations, weather, percentages, and budgets |
 
-Numeric data such as distances, elevations, weather, and budgets uses tabular numerals.
+### Shape, Spacing & Elevation
 
-### Shape and Elevation
+- **Base rhythm:** `4px` spacing family (`4 / 8 / 12 / 16 / 24 / 32px+`), generous section whitespace, max container `--container: 1240px`, sticky header `--nav-h: 72px`.
+- **Border radii:** `--radius-sm: 8px` (compact inputs/buttons), `--radius-md: 12px` (cards/panels), `--radius-lg: 16px` (feature media), `--radius-pill: 999px` (only for pill CTAs, chips, and route dots).
+- **Elevation:**
+  - `--shadow-sm`: `0 2px 8px rgba(18, 26, 36, 0.06)`
+  - `--shadow-md`: `0 10px 28px rgba(18, 26, 36, 0.09)`
+  - `--shadow-lg`: `0 18px 44px rgba(18, 26, 36, 0.14)`
+- **Browser surface theming:** Custom `::selection` (`#a8432a` / `#faf6f0`), `caret-color`, `scrollbar-color`, `text-underline-offset: 0.22em`, and visible keyboard focus rings (`outline: 2px solid var(--ring); outline-offset: 3px`).
 
-- Base spacing unit: 4 px
-- Standard spacing scale: 4, 8, 12, 16, 24, 32 px and larger multiples
-- Maximum content width: `--container: 1240px`
-- Navigation height: `--nav-h: 72px`
-- Compact radius: `--radius-sm: 8px`
-- Card and panel radius: `--radius-md: 12px`
-- Feature-media radius: `--radius-lg: 16px`
-- Pill controls: `--radius-pill: 999px`
+---
 
-Shadows remain subtle and do not replace borders for structural hierarchy.
+## 4. Signature Interaction Mechanics
 
-## 5. Interaction System
+### A. Scroll-Linked Paper Plane (`src/components/FlightRoute.jsx`)
+- **Curved cubic-Bezier SVG trail:** Connects **8 Maharashtra heritage stops** by default (*Sangamner → Bhandardara → Ratanwadi → Harishchandragad → Ahilyanagar → Chhatrapati Sambhajinagar → Ellora Caves → Raigad Fort*), or dynamically adapts to any selected world destination or the user's combined **Selected Locations Tree**.
+- **Scroll-synced motion (no scroll hijacking):** Progress maps smoothly through `easeInOutCubic` pacing along the SVG path (`getPointAtLength`), rotating and subtly banking the custom folded SVG paper plane along path tangents.
+- **Zero-rerender HUD updates:** Progress percentages and marker highlights update via direct DOM refs inside `requestAnimationFrame` so scrolling stays fluid on desktop and mobile.
+- **Connected branch trees:** Each stop expands into structured **Sub-place**, **Food**, and **Stay** branches that tick directly into the Travel Planner.
 
-### Scroll-Linked Journey
+### B. Unified 3D World Globe & Google Maps (`src/pages/MapExplorerPage.jsx`)
+- **3D Globe (`GlobeView.jsx`):** Renders a dark atmospheric sphere with 177 selectable TopoJSON country polygons (`polygonAltitude: 0.008`, `polygonCapCurvatureResolution: 4`, `antialias: true`), subtle graticules, animated route arcs, and hover labels. Dynamically imports `world-atlas` so the sphere mounts immediately without blocking initial page load.
+- **Live search synchronization:** Searching any country or city in the Globe sidebar, Search Overlay (`Ctrl+K`), or Google Map updates the entire app — Hero, Weather, Destinations, Heritage, Twilight Story, Planner, and Visitor Info — using shared state in `src/hooks/useTripState.js`.
+- **Two-way itinerary binding:** Ticking stops, food, or stays inside the Map, Globe, or Paper-Plane Tree immediately persists them in `localStorage` and surfaces them in the Planner and Visitor Info checklist.
 
-- Journey progress follows a real SVG path and user scrolling.
-- Destination markers become active at their corresponding scroll position.
-- The animation uses direct DOM updates inside `requestAnimationFrame` to avoid React re-renders on every scroll event.
-- Motion stops naturally at the end of the journey and never hijacks normal page scrolling.
-- Reduced-motion mode replaces complex movement with static panels and a simple progress indicator.
+### C. Self-Healing Media Pipeline (`SmartPlaceImage.jsx` + `wikiClient.js`)
+- Local hero and default Maharashtra assets ship as **11 optimized WebP images** in `public/assets/` (`humayuns-tomb-hero.webp` preloaded with `fetchpriority="high"`).
+- Live global photos pull at high resolution (`1600px+` for heroes, `1280px` summaries, `1024px` heritage stories) with a **max-3 concurrent request queue**, single HTTP `429` retry (`750 ms`), multilingual flag/map exclusion filters, and **zero caching of failed/empty responses** in `sessionStorage`.
 
-### Globe and Map
+---
 
-- The globe supports hover, selection, route arcs, country search, and global place discovery.
-- Globe, search, map, and itinerary controls synchronize through shared trip state.
-- Missing API configuration or provider quota limits must be communicated visibly.
-- Provider fallbacks must never be presented as live Google Places data.
+## 5. Responsive Layout, Accessibility & Print Design
 
-### Media Reliability
+- **Responsive viewports:** Tuned across desktop (`1280px+`), tablet, and mobile (`390×844`). Mobile uses a single-column editorial flow, slide-out navigation drawer, compact `.flight-hud`, `38×38px` floating back-to-top button with footer clearance, unclipped 4-item `.globe-legend`, 2×2 selected hub buttons, and `white-space: nowrap` Planner actions with zero horizontal overflow.
+- **Accessibility:**
+  - Semantic HTML landmarks, skip-to-content link (HashRouter-safe), proper button/dialog labels, and native `<dialog>` for Search Overlay.
+  - WCAG 2.2 AA contrast targets (`>= 4.5:1` body/UI, `>= 3:1` display headings).
+  - Respects `prefers-reduced-motion: reduce` across CSS smooth scroll, animations, and 3D globe auto-rotation.
+- **Print / Save PDF (`@media print`):** Hides navigation chrome, overlays, and action buttons on `/planner` so users can export clean, readable itineraries directly from the browser.
 
-- Local hero and heritage assets are preferred.
-- `SmartPlaceImage` handles missing or failed media consistently.
-- Wikimedia and Wikipedia requests are throttled, retry limited, filtered, and deduplicated.
-- Failed or empty image responses are not cached as successful results.
+---
 
-### Persistence
+## 6. Content Integrity & Honest Fallbacks
 
-- Favourites, itinerary stops, notes, travel preferences, and checklists use browser storage.
-- Storage failures must result in a usable session, not an application crash.
-- Sensitive credentials must never be stored in browser state.
-
-## 6. Responsive Layout
-
-- Desktop: use the full editorial composition and landscape journey route.
-- Tablet: simplify route geometry while preserving destination narrative and controls.
-- Mobile: use a narrow vertical route, a single-column story layout, and a compact navigation drawer.
-- Verified mobile target: 390 × 844 without horizontal overflow.
-- Destination actions and planner controls must wrap or remain readable without clipping.
-- Floating controls must maintain clear spacing from viewport edges and page footers.
-
-## 7. Accessibility
-
-- Use semantic landmarks and a skip-to-content link.
-- Maintain an visible keyboard focus ring on interactive controls.
-- Keep meaningful text and control labels available to assistive technology.
-- Use native dialogs and controls where possible.
-- Meet WCAG 2.2 AA contrast targets:
-  - Body text and interface text: at least 4.5:1
-  - Large display text and graphical states: at least 3:1
-- Respect `prefers-reduced-motion: reduce`.
-- Do not rely on color alone to indicate selection or status.
-- Ensure print itineraries hide navigation, overlays, and action controls.
-
-## 8. Content Integrity
-
-- Do not add unverified opening hours, ticket prices, transport schedules, or historical claims.
-- Clearly label travel costs, distances, and transport guidance as estimates when they are not sourced live.
-- Do not fabricate testimonials, ratings, popularity metrics, or availability.
-- Use verified public information and open-provider attribution where applicable.
-- Keep provider attribution and source context visible when third-party live data is shown.
-
-## 9. Quality Guardrails
-
-- No placeholder lorem ipsum or nonfunctional controls.
-- No empty, broken, or mismatched destination imagery.
-- No one-sided accent borders, excessive card rounding, or repetitive layout blocks.
-- No console errors or unresolved failed interactions in the production build.
-- Test navigation, search, filters, detail pages, favourites, itinerary persistence, external provider fallbacks, reduced motion, and print output before release.
+- **Default regional content** (`src/data/heritageData.js`) uses verified Maharashtra heritage context with no fabricated opening hours, ticket prices, or fake testimonials.
+- **Budget & transport outputs** (`src/utils/travelIntelligence.js`) are explicitly labeled **Sample estimates** across currencies and travel tiers (`Backpacker`, `Comfort`, `Heritage Stay`).
+- **API transparency:** When `VITE_GOOGLE_MAPS_API_KEY` is absent or quota-limited, the interface displays a clear setup/fallback message and pulls open Wikipedia/Wikimedia data instead of pretending live Google Places data loaded.
+- **Privacy & client-side persistence:** Favorites, ticked stops, custom itineraries, active destination state, and packing checklists reside exclusively in browser `localStorage` / `sessionStorage` with no backend tracking.
